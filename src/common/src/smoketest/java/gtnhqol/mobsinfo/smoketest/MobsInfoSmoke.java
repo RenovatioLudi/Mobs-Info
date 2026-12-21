@@ -1,0 +1,267 @@
+package gtnhqol.mobsinfo.smoketest;
+
+import com.mojang.blaze3d.platform.Window;
+import gtnhqol.mobsinfo.client.ClientState;
+import gtnhqol.mobsinfo.client.MobPage;
+import gtnhqol.mobsinfo.client.VillagerPage;
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import java.util.Locale;
+import mezz.jei.api.recipe.category.IRecipeCategory;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Mobs Info's test driver. Never part of the mod's jar: each loader builds it with a small entry class into its own jar
+ * ({@code tools/build.sh <mc> --driver}).
+ *
+ * <p>Runs the commands of {@code <game dir>/mobsinfo-smoketest/script.txt} one per tick and writes PASS / FAIL lines to
+ * {@code mobsinfo-smoketest/out.log}. Mouse positions are GUI-scaled. Commands: section, world, wait, cmd, inv, close,
+ * guiscale, key, move, shot, page, expect, expectmin, print, quit.
+ */
+public final class MobsInfoSmoke {
+
+    private static final Logger LOG = LoggerFactory.getLogger("MOBSINFO-SMOKE");
+    private static final String WORLD = "mobsinfotest";
+
+    private final Deque<String> queue = new ArrayDeque<>();
+    private final Path dir = Path.of("mobsinfo-smoketest").toAbsolutePath();
+    private final Path out = dir.resolve("out.log");
+    private int waitTicks, menuTicks, errors, passes, fails;
+    private boolean started, waitingForWorld;
+    private String section = "";
+    private double lastX = -1, lastY = -1;
+
+    public MobsInfoSmoke() {
+        try {
+            Files.createDirectories(dir.resolve("shots"));
+            Files.writeString(out, "");
+            Path script = dir.resolve("script.txt");
+            if (Files.exists(script)) queue.addAll(Files.readAllLines(script));
+        } catch (IOException e) {
+            throw new RuntimeException("Mobs Info smoke test: cannot set up " + dir, e);
+        }
+        report("driver loaded");
+    }
+
+    /** Call at the end of every client tick. */
+    public void tick() {
+        Minecraft mc = Minecraft.getInstance();
+        if (!started) {
+            if (!SmokeVersion.menuUp(mc)) {
+                menuTicks = 0;
+                return;
+            }
+            if (++menuTicks < 40) return;
+            started = true;
+            report("READY title screen");
+        }
+        if (waitingForWorld) {
+            if (mc.player == null || mc.level == null || SmokeVersion.screen(mc) != null) return;
+            waitingForWorld = false;
+            waitTicks = 60;
+            report("IN_WORLD " + WORLD);
+            return;
+        }
+        if (waitTicks > 0) {
+            waitTicks--;
+            return;
+        }
+        while (!queue.isEmpty()) {
+            String line = queue.poll().strip();
+            if (line.isEmpty() || line.startsWith("#")) continue;
+            try {
+                run(mc, line);
+            } catch (Throwable t) {
+                errors++;
+                StringWriter sw = new StringWriter();
+                t.printStackTrace(new PrintWriter(sw));
+                report("ERROR in '" + line + "': " + sw);
+            }
+            break;
+        }
+    }
+
+    private void run(Minecraft mc, String line) throws Exception {
+        String[] a = line.split("\\s+");
+        Window w = mc.getWindow();
+        switch (a[0].toLowerCase(Locale.ROOT)) {
+            case "section" -> {
+                section = line.substring(8).strip();
+                report("== " + section);
+            }
+            case "world" -> {
+                SmokeVersion.openWorld(mc, WORLD);
+                waitingForWorld = true;
+                report("opening world " + WORLD);
+            }
+            case "wait" -> waitTicks = Integer.parseInt(a[1]);
+            case "cmd" -> {
+                String c = line.substring(line.indexOf(' ') + 1);
+                mc.player.connection.sendCommand(c.startsWith("/") ? c.substring(1) : c);
+                waitTicks = 4;
+            }
+            case "close" -> {
+                Screen s = SmokeVersion.screen(mc);
+                if (s != null) s.onClose();
+                waitTicks = 5;
+            }
+            case "guiscale" -> {
+                mc.options.guiScale().set(Integer.parseInt(a[1]));
+                SmokeVersion.resizeGui(mc);
+                waitTicks = 20;
+                report("gui scale " + w.getGuiScale() + " (" + w.getGuiScaledWidth() + "x" + w.getGuiScaledHeight() + ")");
+            }
+            case "move" -> moveMouse(mc, Double.parseDouble(a[1]), Double.parseDouble(a[2])); // move <gui x> <gui y>
+            case "key" -> {
+                if (lastX >= 0) moveMouse(mc, lastX, lastY);
+                SmokeVersion.pressKey(mc, SmokeVersion.keyCode(a[1]));
+                waitTicks = 2;
+                report("pressed " + a[1]);
+            }
+            case "page" -> page(a); // page mob <id> | page villager <profession> | page fishing
+            case "shot" -> {
+                if (lastX >= 0) moveMouse(mc, lastX, lastY);
+                shot(mc, a[1]);
+                waitTicks = 8;
+            }
+            case "expect" -> { // expect <probe> <value>
+                String got = probe(a);
+                check(a[1] + " == " + a[a.length - 1], got.equals(a[a.length - 1]), got);
+            }
+            case "print" -> report("PROBE " + line.substring(6) + " = " + probe(a));
+            case "quit" -> {
+                report("QUIT errors=" + errors + " passes=" + passes + " fails=" + fails);
+                mc.stop();
+            }
+            default -> {
+                errors++;
+                report("ERROR unknown command '" + line + "'");
+            }
+        }
+    }
+
+    // ---- pages ----
+
+    /** Opens one page in the recipe viewer: JEI's recipe screen with that page's category and recipe. */
+    private void page(String[] a) {
+        var rt = SmokeJei.runtime;
+        if (rt == null) {
+            errors++;
+            report("ERROR no JEI runtime");
+            return;
+        }
+        String cat = switch (a[1]) { case "mob" -> "mob_info"; case "villager" -> "villager_trades"; default -> "fishing"; };
+        IRecipeCategory<Object> category = null;
+        for (IRecipeCategory<?> c : (Iterable<IRecipeCategory<?>>) rt.getRecipeManager().createRecipeCategoryLookup().get().toList()) {
+            if (c.getRecipeType().getUid().toString().endsWith(":" + cat)) category = (IRecipeCategory<Object>) c;
+        }
+        Object page = null;
+        switch (a[1]) {
+            case "mob" -> {
+                for (MobPage p : ClientState.buildMobPages()) if (p.mob.id.equals(a[2])) page = p;
+            }
+            case "villager" -> {
+                for (VillagerPage p : ClientState.buildVillagerPages()) if (p.villager.profession.equals(a[2])) page = p;
+            }
+            default -> {
+            }
+        }
+        if (category == null) {
+            check("category " + cat + " is registered", false, "none");
+            return;
+        }
+        if (a[1].equals("fishing")) {
+            rt.getRecipesGui().showTypes(List.of(category.getRecipeType()));
+        } else if (page == null) {
+            check("page " + a[1] + " " + a[2] + " exists", false, "none");
+            return;
+        } else {
+            rt.getRecipesGui().showRecipes(category, List.of(page), List.of());
+        }
+        waitTicks = 30;
+        report("opened page " + String.join(" ", a));
+    }
+
+    private String probe(String[] a) {
+        return switch (a[1]) {
+            case "mobs" -> String.valueOf(ClientState.sync.mobs.size());
+            case "villagers" -> String.valueOf(ClientState.sync.villagers.size());
+            case "mobs-nonzero" -> ClientState.sync.mobs.isEmpty() ? "0" : "1";
+            case "entity" -> { // entity <mob id>: whether the page can make its preview entity
+                for (MobPage p : ClientState.buildMobPages()) {
+                    if (p.mob.id.equals(a[2])) yield p.type + " -> " + p.entity();
+                }
+                yield "no page";
+            }
+            case "fish" -> String.valueOf(ClientState.sync.fishing.size());
+            case "screen" -> SmokeVersion.screen(Minecraft.getInstance()) == null ? "none"
+                    : SmokeVersion.screen(Minecraft.getInstance()).getClass().getSimpleName();
+            case "drop" -> { // drop <mob id> <item id>: "<chance> <min>-<max>" of the first matching drop, 1/10000 chance units
+                for (var m : ClientState.sync.mobs) {
+                    if (!m.id.equals(a[2])) continue;
+                    for (var d : m.drops) if (d.item.equals(a[3])) yield d.chance + " x" + d.count + " type" + d.type;
+                }
+                yield "none";
+            }
+            case "drops" -> {
+                StringBuilder sb = new StringBuilder();
+                for (var m : ClientState.sync.mobs) {
+                    if (!m.id.equals(a[2])) continue;
+                    for (var d : m.drops) sb.append(d.item).append(' ').append(d.chance).append(" x").append(d.count).append(" t").append(d.type).append("; ");
+                }
+                yield sb.toString();
+            }
+            default -> "unknown probe " + a[1];
+        };
+    }
+
+    // ---- plumbing ----
+
+    private void moveMouse(Minecraft mc, double gx, double gy) throws ReflectiveOperationException {
+        Window w = mc.getWindow();
+        lastX = gx;
+        lastY = gy;
+        SmokeVersion.move(mc, gx * w.getScreenWidth() / w.getGuiScaledWidth(), gy * w.getScreenHeight() / w.getGuiScaledHeight());
+    }
+
+    private void shot(Minecraft mc, String name) {
+        Path file = dir.resolve("shots").resolve(name + ".png");
+        try {
+            Files.deleteIfExists(file);
+        } catch (IOException ignored) {
+        }
+        SmokeVersion.screenshot(mc, image -> {
+            try (image) {
+                image.writeToFile(file);
+                report("SHOT " + name + " " + image.getWidth() + "x" + image.getHeight() + " gui=" + mc.getWindow().getGuiScale());
+            } catch (IOException e) {
+                errors++;
+                report("ERROR screenshot " + file + ": " + e);
+            }
+        });
+    }
+
+    private void check(String what, boolean ok, String got) {
+        if (ok) passes++;
+        else fails++;
+        report((ok ? "PASS " : "FAIL ") + section + ": " + what + (ok ? "" : "  -> got: " + got) + (ok && got != null && !got.isEmpty() ? "  (" + got + ")" : ""));
+    }
+
+    private synchronized void report(String msg) {
+        LOG.info("[MOBSINFO-SMOKE] {}", msg);
+        try {
+            Files.writeString(out, msg + "\n", StandardOpenOption.APPEND);
+        } catch (IOException ignored) {
+        }
+    }
+}

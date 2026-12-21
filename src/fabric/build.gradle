@@ -64,6 +64,39 @@ dependencies {
     //#endif
 }
 
+// Test driver (src/smoketest): its own jar for test copies of Prism instances, never part of the published jar.
+// ./gradlew :fabric:smoketestJar (26.x, not obfuscated) or :fabric:remapSmoketestJar (1.20.1, 1.21.1)
+//   -> fabric/build/libs/mobsinfo-smoketest-fabric-<mc>-<version>.jar
+sourceSets {
+    smoketest {
+        java.srcDir '../common/src/smoketest/java'
+        compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+        runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
+    }
+}
+//#if <=1.21.1
+def smoketestJar = tasks.register('smoketestJar', Jar) {
+    from sourceSets.smoketest.output
+    archiveBaseName = "mobsinfo-smoketest-fabric-${minecraft_version}"
+    archiveVersion = mod_version
+    archiveClassifier = 'dev'
+    destinationDirectory = layout.buildDirectory.dir('devlibs')
+}
+tasks.register('remapSmoketestJar', net.fabricmc.loom.task.RemapJarTask) {
+    dependsOn smoketestJar
+    inputFile = smoketestJar.flatMap { it.archiveFile }
+    archiveBaseName = "mobsinfo-smoketest-fabric-${minecraft_version}"
+    archiveVersion = mod_version
+    archiveClassifier = ''
+}
+//#else
+tasks.register('smoketestJar', Jar) {
+    from sourceSets.smoketest.output
+    archiveBaseName = "mobsinfo-smoketest-fabric-${minecraft_version}"
+    archiveVersion = mod_version
+}
+//#endif
+
 processResources {
     var props = [
             mod_id               : mod_id,
