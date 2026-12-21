@@ -135,6 +135,12 @@ public final class MobsInfoSmoke {
                 shot(mc, a[1]);
                 waitTicks = 8;
             }
+            case "view" -> { // view <name> <x y w h at scale 2> <x y w h at scale 3>: that part of the screen, at 0,0
+                int o = mc.getWindow().getGuiScale() == 3 ? 6 : 2;
+                if (lastX >= 0) moveMouse(mc, lastX, lastY);
+                crop(mc, a[1], Integer.parseInt(a[o]), Integer.parseInt(a[o + 1]), Integer.parseInt(a[o + 2]), Integer.parseInt(a[o + 3]));
+                waitTicks = 8;
+            }
             case "expect" -> { // expect <probe> <value>
                 String got = probe(a);
                 check(a[1] + " == " + a[a.length - 1], got.equals(a[a.length - 1]), got);
@@ -250,6 +256,24 @@ public final class MobsInfoSmoke {
             } catch (IOException e) {
                 errors++;
                 report("ERROR screenshot " + file + ": " + e);
+            }
+        });
+    }
+
+    /** A screenshot with only the given rectangle, moved to the top left of a black image of the screen's size. */
+    private void crop(Minecraft mc, String name, int x, int y, int w, int h) {
+        Path file = dir.resolve("shots").resolve(name + ".png");
+        SmokeVersion.screenshot(mc, image -> {
+            try (image) {
+                image.writeToFile(file);
+                java.awt.image.BufferedImage full = javax.imageio.ImageIO.read(file.toFile());
+                var out = new java.awt.image.BufferedImage(full.getWidth(), full.getHeight(), java.awt.image.BufferedImage.TYPE_INT_RGB);
+                out.createGraphics().drawImage(full.getSubimage(x, y, w, h), 0, 0, null);
+                javax.imageio.ImageIO.write(out, "png", file.toFile());
+                report("VIEW " + name + " " + x + "," + y + " " + w + "x" + h);
+            } catch (IOException e) {
+                errors++;
+                report("ERROR view " + file + ": " + e);
             }
         });
     }
