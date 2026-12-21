@@ -10,7 +10,7 @@ version="${mod_version}"
 displayName="${mod_name}"
 authors="${mod_authors}"
 description='''
-A client-side quality of life mod ported from GT New Horizons, made by ${mod_authors}. Not affiliated with the GTNH team.
+Adds recipe viewer pages for mob drops, villager trades and fishing loot, ported from GT New Horizons by ${mod_authors}. Not affiliated with the GTNH team.
 '''
 
 [[dependencies.${mod_id}]]
@@ -31,10 +31,10 @@ A client-side quality of life mod ported from GT New Horizons, made by ${mod_aut
     ordering="NONE"
     side="BOTH"
 
-# NEI Rewrite is optional: the mod adds to it when it is installed and runs without it.
+# JEI or NEI Rewrite is optional: the pages appear when one is installed.
 [[dependencies.${mod_id}]]
-    modId="notenoughitems"
+    modId="jei"
     type="optional"
     versionRange="[0,)"
     ordering="AFTER"
-    side="CLIENT"
+    side="BOTH"

@@ -1,0 +1,215 @@
+package gtnhqol.mobsinfo.server;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import gtnhqol.mobsinfo.MobsInfo;
+import gtnhqol.mobsinfo.MobsInfoConfig;
+import gtnhqol.mobsinfo.data.SyncData;
+import java.io.Reader;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+//#if >=26.1.2
+import net.minecraft.world.entity.EntitySpawnReason;
+//#endif
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.entity.boss.wither.WitherBoss;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.MobSpawnSettings;
+import net.minecraft.world.level.storage.loot.LootTable;
+
+/**
+ * Builds the mob pages' data on the server: every mob, its loot table analysed into average
+ * drops, its health, whether it is a boss and where it spawns.
+ */
+public final class MobScanner {
+
+    private MobScanner() {}
+
+    public static SyncData scan(MinecraftServer server) {
+        long start = System.currentTimeMillis();
+        SyncData data = new SyncData();
+        data.mobEnabled = MobsInfoConfig.MOB_HANDLER_ENABLED;
+        data.villagerEnabled = MobsInfoConfig.VILLAGER_ENABLED;
+        data.fishingEnabled = MobsInfoConfig.FISHING_ENABLED;
+        data.hidden = MobsInfoConfig.HIDDEN_MODE;
+        if (!data.mobEnabled) return data;
+
+        LootAnalyzer analyzer = new LootAnalyzer(new LootAnalyzer.Resolver() {
+            @Override
+            public JsonObject table(String id) {
+                return readTable(server, id);
+            }
+
+            @Override
+            public List<String> tag(String id) {
+                return itemTag(id);
+            }
+        });
+        Registry<Biome> biomes = biomes(server);
+        for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
+            String id = String.valueOf(BuiltInRegistries.ENTITY_TYPE.getKey(type));
+            if (MobsInfoConfig.MOB_BLACKLIST.contains(id) || !type.canSummon()) continue;
+            Entity entity;
+            try {
+                //#if >=26.1.2
+                entity = type.create(server.overworld(), EntitySpawnReason.LOAD);
+                //#else
+                entity = type.create(server.overworld());
+                //#endif
+            } catch (RuntimeException | LinkageError e) {
+                continue;
+            }
+            if (!(entity instanceof Mob mob)) continue;
+            SyncData.Mob m = new SyncData.Mob();
+            m.id = id;
+            m.maxHealth = mob.getMaxHealth();
+            m.peaceful = !(mob instanceof Enemy);
+            m.boss = mob instanceof WitherBoss || mob instanceof EnderDragon || isBossTagged(type);
+            JsonObject table = lootTableOf(server, type);
+            if (table != null) addDrops(m, analyzer.analyze(table));
+            if (m.drops.isEmpty() && !MobsInfoConfig.INCLUDE_EMPTY_MOBS) continue;
+            addSpawns(m, type, biomes);
+            data.mobs.add(m);
+        }
+        data.mobs.sort(Comparator.comparing((SyncData.Mob x) -> x.id));
+        MobsInfo.LOGGER.info("Mobs Info: mapped {} mobs in {} ms", data.mobs.size(), System.currentTimeMillis() - start);
+        return data;
+    }
+
+    private static void addDrops(SyncData.Mob m, List<LootAnalyzer.Item> items) {
+        List<SyncData.Drop> drops = new ArrayList<>();
+        for (LootAnalyzer.Item it : items) {
+            double e = Math.max(it.base, it.noPlayer);
+            if (e <= 1e-6 && it.looting3 <= 1e-6) continue;
+            if (e <= 1e-6) e = it.looting3;
+            if (!BuiltInRegistries.ITEM.containsKey(MobsInfo.parse(it.id))) continue;
+            SyncData.Drop d = new SyncData.Drop();
+            d.item = it.id;
+            int chance = (int) Math.round(e * 10000d);
+            int count = 1;
+            if (chance > 10000) {
+                int div = (int) Math.ceil(chance / 10000d);
+                count *= div;
+                chance /= div;
+            }
+            d.count = count;
+            d.chance = chance;
+            d.type = e >= 0.05 ? SyncData.Drop.NORMAL : SyncData.Drop.RARE;
+            d.playerOnly = it.noPlayer <= 1e-9 && it.base > 0;
+            d.lootable = it.looting3 > Math.max(it.base, it.noPlayer) * 1.0001 + 1e-9;
+            d.enchant = it.enchant;
+            d.randomDamage = it.damage;
+            d.notes.addAll(it.notes);
+            drops.add(d);
+        }
+        drops.sort(Comparator.comparingInt((SyncData.Drop d) -> d.type));
+        m.drops.addAll(drops);
+    }
+
+    private static void addSpawns(SyncData.Mob m, EntityType<?> type, Registry<Biome> biomes) {
+        Set<String> places = new LinkedHashSet<>();
+        for (Biome biome : biomes) {
+            //#if >=26.3
+            MobSpawnSettings settings = biome.getAttributes().applyModifier(
+                    net.minecraft.world.attribute.EnvironmentAttributes.NATURAL_MOB_SPAWNS, MobSpawnSettings.EMPTY);
+            //#else
+            MobSpawnSettings settings = biome.getMobSettings();
+            //#endif
+            for (MobCategory category : MobCategory.values()) {
+                //#if >=26.3
+                for (var entry : settings.getMobsInCategory(category).unwrap()) {
+                //#else
+                for (var entry : settings.getMobs(category).unwrap()) {
+                //#endif
+                    //#if >=26.1.2
+                    EntityType<?> t = entry.value().type();
+                    //#else
+                    EntityType<?> t = entry.type;
+                    //#endif
+                    if (t == type) places.add("b:" + biomes.getKey(biome));
+                }
+            }
+        }
+        m.spawns.addAll(places);
+        String id = m.id;
+        if (id.equals("minecraft:villager") || id.equals("minecraft:iron_golem")) m.spawns.add("s:Village");
+        if (id.equals("minecraft:wither_skeleton")) m.spawns.add("s:Nether Fortress");
+        if (id.equals("minecraft:ender_dragon")) m.spawns.add("e:Enter END");
+    }
+
+    private static Registry<Biome> biomes(MinecraftServer server) {
+        //#if >=26.1.2
+        return server.registryAccess().lookupOrThrow(Registries.BIOME);
+        //#else
+        return server.registryAccess().registryOrThrow(Registries.BIOME);
+        //#endif
+    }
+
+    private static boolean isBossTagged(EntityType<?> type) {
+        TagKey<EntityType<?>> tag = TagKey.create(Registries.ENTITY_TYPE, MobsInfo.id("c", "bosses"));
+        return BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(type).is(tag);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static JsonObject lootTableOf(MinecraftServer server, EntityType<?> type) {
+        //#if >=26.1.2
+        Optional<ResourceKey<LootTable>> key = type.getDefaultLootTable();
+        if (key.isEmpty()) return null;
+        return readTable(server, key.get().identifier().toString());
+        //#elif >=1.21.1
+        ResourceKey<LootTable> key = type.getDefaultLootTable();
+        return readTable(server, key.location().toString());
+        //#else
+        return readTable(server, type.getDefaultLootTable().toString());
+        //#endif
+    }
+
+    /** The raw table JSON from the data packs, or null. */
+    static JsonObject readTable(MinecraftServer server, String id) {
+        int colon = id.indexOf(':');
+        String ns = colon < 0 ? "minecraft" : id.substring(0, colon);
+        String path = colon < 0 ? id : id.substring(colon + 1);
+        //#if >=1.21.1
+        String folder = "loot_table";
+        //#else
+        String folder = "loot_tables";
+        //#endif
+        try {
+            Optional<Resource> res = server.getResourceManager().getResource(MobsInfo.id(ns, folder + "/" + path + ".json"));
+            if (res.isEmpty()) return null;
+            try (Reader r = res.get().openAsReader()) {
+                return JsonParser.parseReader(r).getAsJsonObject();
+            }
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static List<String> itemTag(String id) {
+        List<String> out = new ArrayList<>();
+        TagKey<net.minecraft.world.item.Item> tag = TagKey.create(Registries.ITEM, MobsInfo.parse(id));
+        //#if >=26.1.2
+        BuiltInRegistries.ITEM.get(tag).ifPresent(set -> set.forEach(h -> out.add(String.valueOf(BuiltInRegistries.ITEM.getKey(h.value())))));
+        //#else
+        BuiltInRegistries.ITEM.getTag(tag).ifPresent(set -> set.forEach(h -> out.add(String.valueOf(BuiltInRegistries.ITEM.getKey(h.value())))));
+        //#endif
+        return out;
+    }
+}

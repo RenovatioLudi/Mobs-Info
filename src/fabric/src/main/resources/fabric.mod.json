@@ -3,12 +3,14 @@
   "id": "${mod_id}",
   "version": "${mod_version}",
   "name": "${mod_name}",
-  "description": "A client-side quality of life mod ported from GT New Horizons. Not affiliated with the GTNH team.",
+  "description": "Adds recipe viewer pages for mob drops, villager trades and fishing loot. Ported from GT New Horizons. Not affiliated with the GTNH team.",
   "authors": ["${mod_authors}"],
   "license": "${mod_license}",
-  "environment": "client",
+  "environment": "*",
   "entrypoints": {
-    "client": ["gtnhqol.mobsinfo.fabric.FabricClient"]
+    "main": ["gtnhqol.mobsinfo.fabric.FabricEntry"],
+    "client": ["gtnhqol.mobsinfo.fabric.FabricClient"],
+    "jei_mod_plugin": ["gtnhqol.mobsinfo.jei.MobsInfoJeiPlugin"]
   },
   "depends": {
     "fabricloader": ">=${fabric_loader_version}",
@@ -17,6 +19,6 @@
     "fabric-api": "*"
   },
   "suggests": {
-    "notenoughitems": "*"
+    "jei": "*"
   }
 }

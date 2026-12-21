@@ -1,0 +1,222 @@
+package gtnhqol.mobsinfo.server;
+
+import com.google.gson.Gson;
+import com.google.gson.reflect.TypeToken;
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.builder.RequiredArgumentBuilder;
+import com.mojang.brigadier.tree.LiteralCommandNode;
+import gtnhqol.mobsinfo.MobsInfo;
+import gtnhqol.mobsinfo.MobsInfoConfig;
+import gtnhqol.mobsinfo.data.SyncData;
+import java.io.IOException;
+import java.lang.reflect.Type;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.storage.LevelResource;
+
+/**
+ * The server half: builds the data once the world is up, keeps each player's killed-mob list for hidden mode, sends both
+ * to a player who joins and answers the /mobsinfo commands.
+ */
+public final class ServerState {
+
+    private static final Gson GSON = new Gson();
+    private static final Type KILLED_TYPE = new TypeToken<Map<String, Set<String>>>() {}.getType();
+
+    private static MinecraftServer server;
+    private static SyncData data = new SyncData();
+    private static byte[] dataBytes = new byte[0];
+    private static final Map<UUID, Set<String>> KILLED = new HashMap<>();
+
+    private ServerState() {}
+
+    /** Called when the server has started and its data packs are loaded. */
+    public static void onServerStarted(MinecraftServer s) {
+        server = s;
+        KILLED.clear();
+        Path file = killedFile();
+        if (file != null && Files.exists(file)) {
+            try {
+                Map<String, Set<String>> loaded = GSON.fromJson(Files.readString(file), KILLED_TYPE);
+                if (loaded != null) loaded.forEach((k, v) -> KILLED.put(UUID.fromString(k), new LinkedHashSet<>(v)));
+            } catch (IOException | RuntimeException e) {
+                MobsInfo.LOGGER.warn("Could not read {}", file, e);
+            }
+        }
+        rescan();
+    }
+
+    public static void onServerStopped() {
+        server = null;
+        KILLED.clear();
+        data = new SyncData();
+        dataBytes = new byte[0];
+    }
+
+    /** Reads the config and the loot tables again and sends the result to every player. */
+    public static void reload() {
+        if (server == null) return;
+        MobsInfoConfig.load(MobsInfo.configDir);
+        rescan();
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) sendAll(p);
+    }
+
+    private static void rescan() {
+        try {
+            data = MobScanner.scan(server);
+            dataBytes = data.toBytes();
+        } catch (IOException | RuntimeException e) {
+            MobsInfo.LOGGER.error("Mobs Info could not build its data", e);
+            data = new SyncData();
+            dataBytes = new byte[0];
+        }
+    }
+
+    public static void onLogin(ServerPlayer player) {
+        sendAll(player);
+    }
+
+    private static void sendAll(ServerPlayer player) {
+        if (dataBytes.length == 0) return;
+        MobsInfo.toPlayer.accept(player, dataBytes);
+        sendKilled(player);
+    }
+
+    private static void sendKilled(ServerPlayer player) {
+        try {
+            MobsInfo.toPlayer.accept(player, SyncData.killedToBytes(KILLED.getOrDefault(player.getUUID(), Set.of())));
+        } catch (IOException e) {
+            MobsInfo.LOGGER.warn("Could not send the killed list", e);
+        }
+    }
+
+    /** The first kill of a mob by a real player unlocks its page (GTNH ForgeEventHandler). */
+    public static void onKill(ServerPlayer player, LivingEntity victim) {
+        if (player.getClass() != ServerPlayer.class || victim instanceof Player) return;
+        String id = String.valueOf(BuiltInRegistries.ENTITY_TYPE.getKey(victim.getType()));
+        if (data.mobs.stream().noneMatch(m -> m.id.equals(id))) return;
+        Set<String> set = KILLED.computeIfAbsent(player.getUUID(), u -> new LinkedHashSet<>());
+        if (!set.add(id)) return;
+        save();
+        sendKilled(player);
+        if (MobsInfoConfig.HIDDEN_MODE) {
+            player.sendSystemMessage(Component.translatable("mobsinfo.mobhandler.unlocked"));
+        }
+    }
+
+    private static Path killedFile() {
+        return server == null ? null : server.getWorldPath(LevelResource.ROOT).resolve("data").resolve("mobsinfo_players.json");
+    }
+
+    private static void save() {
+        Path file = killedFile();
+        if (file == null) return;
+        Map<String, Set<String>> out = new HashMap<>();
+        KILLED.forEach((k, v) -> out.put(k.toString(), v));
+        try {
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, GSON.toJson(out));
+        } catch (IOException e) {
+            MobsInfo.LOGGER.warn("Could not write {}", file, e);
+        }
+    }
+
+    // ---- commands (GTNH command/*.java) ----
+
+    public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
+        LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("mobsinfo");
+        root.executes(ctx -> {
+            ctx.getSource().sendFailure(Component.translatable("mobsinfo.commandhandler.invalid", "mobsinfo <option>"));
+            ctx.getSource().sendFailure(Component.translatable("mobsinfo.commandhandler.generic_help"));
+            return 0;
+        });
+        root.then(Commands.literal("help").executes(ctx -> {
+            ctx.getSource().sendSuccess(() -> Component.translatable("mobsinfo.command.help.possible_commands"), false);
+            for (String usage : new String[] {"help", "config reload",
+                    "hidden <player> <unlock/lock/reset/unlockall> [mob name]"}) {
+                ctx.getSource().sendSuccess(() -> Component.literal("/mobsinfo " + usage), false);
+            }
+            return 1;
+        }));
+        root.then(Commands.literal("config").then(Commands.literal("reload").executes(ctx -> {
+            reload();
+            ctx.getSource().sendSuccess(
+                    () -> Component.translatable("mobsinfo.command.config.success").withStyle(ChatFormatting.GREEN), false);
+            return 1;
+        })));
+        RequiredArgumentBuilder<CommandSourceStack, net.minecraft.commands.arguments.selector.EntitySelector> player =
+                Commands.argument("player", EntityArgument.player());
+        player.then(Commands.literal("reset").executes(ctx -> {
+            ServerPlayer p = EntityArgument.getPlayer(ctx, "player");
+            KILLED.remove(p.getUUID());
+            return done(ctx.getSource(), p);
+        }));
+        player.then(Commands.literal("unlockall").executes(ctx -> {
+            ServerPlayer p = EntityArgument.getPlayer(ctx, "player");
+            Set<String> set = KILLED.computeIfAbsent(p.getUUID(), u -> new LinkedHashSet<>());
+            data.mobs.forEach(m -> set.add(m.id));
+            return done(ctx.getSource(), p);
+        }));
+        player.then(Commands.literal("unlock").then(mobArgument().executes(ctx -> {
+            ServerPlayer p = EntityArgument.getPlayer(ctx, "player");
+            String mob = StringArgumentType.getString(ctx, "mob");
+            if (data.mobs.stream().noneMatch(m -> m.id.equals(mob))) {
+                ctx.getSource().sendFailure(Component.translatable("mobsinfo.command.hidden.invalid_mob"));
+                return 0;
+            }
+            KILLED.computeIfAbsent(p.getUUID(), u -> new LinkedHashSet<>()).add(mob);
+            return done(ctx.getSource(), p);
+        })));
+        player.then(Commands.literal("lock").then(mobArgument().executes(ctx -> {
+            ServerPlayer p = EntityArgument.getPlayer(ctx, "player");
+            Set<String> set = KILLED.get(p.getUUID());
+            if (set == null || !set.remove(StringArgumentType.getString(ctx, "mob"))) {
+                ctx.getSource().sendFailure(Component.translatable("mobsinfo.command.hidden.lock_error"));
+                return 0;
+            }
+            return done(ctx.getSource(), p);
+        })));
+        //#if >=26.1.2
+        root.then(Commands.literal("hidden")
+                .requires(src -> src.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_OWNER))
+                .then(player));
+        //#else
+        root.then(Commands.literal("hidden").requires(src -> src.hasPermission(4)).then(player));
+        //#endif
+        LiteralCommandNode<CommandSourceStack> node = dispatcher.register(root);
+        dispatcher.register(Commands.literal("mi").executes(root.getCommand()).redirect(node));
+    }
+
+    private static RequiredArgumentBuilder<CommandSourceStack, String> mobArgument() {
+        return Commands.argument("mob", StringArgumentType.greedyString())
+                .suggests((ctx, builder) -> {
+                    String typed = builder.getRemainingLowerCase();
+                    for (var m : data.mobs) if (m.id.toLowerCase().contains(typed)) builder.suggest(m.id);
+                    return builder.buildFuture();
+                });
+    }
+
+    private static int done(CommandSourceStack source, ServerPlayer player) {
+        save();
+        sendKilled(player);
+        source.sendSuccess(() -> Component.translatable("mobsinfo.command.hidden.success").withStyle(ChatFormatting.GREEN), false);
+        return 1;
+    }
+}

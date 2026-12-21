@@ -1,0 +1,156 @@
+package gtnhqol.mobsinfo.data;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.GZIPOutputStream;
+
+/**
+ * Everything the server sends the client for the three pages: the switches and the mob, villager and
+ * fishing tables. Items travel as a registry id and a count; the client builds the stacks.
+ */
+public final class SyncData {
+
+    /** Message kinds: the first byte of every payload. */
+    public static final int KIND_DATA = 0;
+    public static final int KIND_KILLED = 1;
+
+    public boolean mobEnabled = true;
+    public boolean villagerEnabled = true;
+    public boolean fishingEnabled = true;
+    public boolean hidden = false;
+    public final List<Mob> mobs = new ArrayList<>();
+
+    /** One drop of a mob (GTNH MobDrop). {@code chance} is in hundredths of a percent: 10000 is 100 %. */
+    public static final class Drop {
+        public static final int NORMAL = 0, RARE = 1, ADDITIONAL = 2;
+        public String item = "minecraft:air";
+        public int count = 1;
+        public int type = NORMAL;
+        public int chance = 10000;
+        public boolean lootable;
+        public boolean playerOnly;
+        /** Enchantment power when the stack is randomly enchanted, else -1. */
+        public int enchant = -1;
+        public boolean randomDamage;
+        /** Extra tooltip lines, plain text (conditions the analysis could not evaluate). */
+        public final List<String> notes = new ArrayList<>();
+    }
+
+    /** One mob page (GTNH MobRecipe). */
+    public static final class Mob {
+        public String id = "";
+        public float maxHealth;
+        public boolean boss;
+        public boolean peaceful;
+        /** Places the mob spawns, "b:<biome id>" or "s:<structure name>". */
+        public final List<String> spawns = new ArrayList<>();
+        public final List<Drop> drops = new ArrayList<>();
+    }
+
+    public byte[] toBytes() throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (DataOutputStream out = new DataOutputStream(new GZIPOutputStream(bytes))) {
+            out.writeByte(KIND_DATA);
+            out.writeBoolean(mobEnabled);
+            out.writeBoolean(villagerEnabled);
+            out.writeBoolean(fishingEnabled);
+            out.writeBoolean(hidden);
+            out.writeInt(mobs.size());
+            for (Mob m : mobs) {
+                out.writeUTF(m.id);
+                out.writeFloat(m.maxHealth);
+                out.writeBoolean(m.boss);
+                out.writeBoolean(m.peaceful);
+                out.writeInt(m.spawns.size());
+                for (String s : m.spawns) out.writeUTF(s);
+                out.writeInt(m.drops.size());
+                for (Drop d : m.drops) {
+                    out.writeUTF(d.item);
+                    out.writeInt(d.count);
+                    out.writeByte(d.type);
+                    out.writeInt(d.chance);
+                    out.writeBoolean(d.lootable);
+                    out.writeBoolean(d.playerOnly);
+                    out.writeInt(d.enchant);
+                    out.writeBoolean(d.randomDamage);
+                    out.writeInt(d.notes.size());
+                    for (String n : d.notes) out.writeUTF(n);
+                }
+            }
+        }
+        return bytes.toByteArray();
+    }
+
+    /** Reads a payload written by {@link #toBytes()}; the kind byte has been checked by the caller. */
+    public static SyncData fromBytes(byte[] data) throws IOException {
+        SyncData sync = new SyncData();
+        try (DataInputStream in = new DataInputStream(new GZIPInputStream(new ByteArrayInputStream(data)))) {
+            in.readByte(); // kind
+            sync.mobEnabled = in.readBoolean();
+            sync.villagerEnabled = in.readBoolean();
+            sync.fishingEnabled = in.readBoolean();
+            sync.hidden = in.readBoolean();
+            int n = in.readInt();
+            for (int i = 0; i < n; i++) {
+                Mob m = new Mob();
+                m.id = in.readUTF();
+                m.maxHealth = in.readFloat();
+                m.boss = in.readBoolean();
+                m.peaceful = in.readBoolean();
+                int s = in.readInt();
+                for (int j = 0; j < s; j++) m.spawns.add(in.readUTF());
+                int d = in.readInt();
+                for (int j = 0; j < d; j++) {
+                    Drop drop = new Drop();
+                    drop.item = in.readUTF();
+                    drop.count = in.readInt();
+                    drop.type = in.readByte();
+                    drop.chance = in.readInt();
+                    drop.lootable = in.readBoolean();
+                    drop.playerOnly = in.readBoolean();
+                    drop.enchant = in.readInt();
+                    drop.randomDamage = in.readBoolean();
+                    int notes = in.readInt();
+                    for (int k = 0; k < notes; k++) drop.notes.add(in.readUTF());
+                    m.drops.add(drop);
+                }
+                sync.mobs.add(m);
+            }
+        }
+        return sync;
+    }
+
+    /** The killed-mob list of one player (SaveData packet). */
+    public static byte[] killedToBytes(java.util.Collection<String> killed) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (DataOutputStream out = new DataOutputStream(new GZIPOutputStream(bytes))) {
+            out.writeByte(KIND_KILLED);
+            out.writeInt(killed.size());
+            for (String s : killed) out.writeUTF(s);
+        }
+        return bytes.toByteArray();
+    }
+
+    public static List<String> killedFromBytes(byte[] data) throws IOException {
+        List<String> list = new ArrayList<>();
+        try (DataInputStream in = new DataInputStream(new GZIPInputStream(new ByteArrayInputStream(data)))) {
+            in.readByte();
+            int n = in.readInt();
+            for (int i = 0; i < n; i++) list.add(in.readUTF());
+        }
+        return list;
+    }
+
+    /** The kind of a payload without unpacking all of it. */
+    public static int kindOf(byte[] data) throws IOException {
+        try (DataInputStream in = new DataInputStream(new GZIPInputStream(new ByteArrayInputStream(data)))) {
+            return in.readByte();
+        }
+    }
+}

@@ -34,10 +34,9 @@ legacyForge {
 }
 
 dependencies {
-    // NEI Rewrite (optional, mod id notenoughitems): compiled against, never bundled. See neiDevJar in the root
-    // build.gradle. Plain compileOnly: ModDevGradle's modCompileOnly takes only Maven coordinates, not a file. NEI's own
-    // classes keep their names in its SRG jar; a call whose signature has Minecraft types needs remapping first.
-    compileOnly neiDevJar('forge')
+    // JEI API (also served by NEI Rewrite), optional and not bundled
+    compileOnly "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
+    compileOnly "mezz.jei:jei-${minecraft_version}-forge-api:${jei_version}"
 }
 
 // Fills ${...} in mods.toml from gradle.properties

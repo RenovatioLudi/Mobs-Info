@@ -49,8 +49,9 @@ configurations {
 }
 
 dependencies {
-    // NEI Rewrite, optional (see neiDevJar in ../build.gradle). Not bundled; the mod checks ModList before using it.
-    compileOnly neiDevJar('neoforge')
+    // JEI API (also served by NEI Rewrite), optional and not bundled
+    compileOnly "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
+    compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
 }
 
 // Fills ${...} in src/main/templates (META-INF/neoforge.mods.toml) from gradle.properties.
