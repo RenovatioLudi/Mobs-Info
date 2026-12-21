@@ -70,6 +70,7 @@ public final class MobScanner {
 
     private static void scanMobs(MinecraftServer server, SyncData data, LootAnalyzer analyzer) {
         Registry<Biome> biomes = biomes(server);
+        var structures = structures(server);
         for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
             String id = String.valueOf(BuiltInRegistries.ENTITY_TYPE.getKey(type));
             if (MobsInfoConfig.MOB_BLACKLIST.contains(id) || !type.canSummon()) continue;
@@ -92,7 +93,7 @@ public final class MobScanner {
             JsonObject table = lootTableOf(server, type);
             if (table != null) addDrops(m, analyzer.analyze(table));
             if (m.drops.isEmpty() && !MobsInfoConfig.INCLUDE_EMPTY_MOBS) continue;
-            addSpawns(m, type, biomes);
+            addSpawns(m, type, biomes, structures);
             data.mobs.add(m);
         }
         data.mobs.sort(Comparator.comparing((SyncData.Mob x) -> x.id));
@@ -148,7 +149,8 @@ public final class MobScanner {
         m.drops.addAll(drops);
     }
 
-    private static void addSpawns(SyncData.Mob m, EntityType<?> type, Registry<Biome> biomes) {
+    private static void addSpawns(SyncData.Mob m, EntityType<?> type, Registry<Biome> biomes,
+            Registry<net.minecraft.world.level.levelgen.structure.Structure> structures) {
         Set<String> places = new LinkedHashSet<>();
         for (Biome biome : biomes) {
             //#if >=26.3
@@ -172,11 +174,41 @@ public final class MobScanner {
                 }
             }
         }
+        for (var structure : structures) {
+            for (var override : structure.spawnOverrides().values()) {
+                for (var entry : override.spawns().unwrap()) {
+                    //#if >=26.1.2
+                    EntityType<?> t = entry.value().type();
+                    //#else
+                    EntityType<?> t = entry.type;
+                    //#endif
+                    if (t == type) places.add("s:" + title(structures.getKey(structure).getPath()));
+                }
+            }
+        }
         m.spawns.addAll(places);
         String id = m.id;
         if (id.equals("minecraft:villager") || id.equals("minecraft:iron_golem")) m.spawns.add("s:Village");
-        if (id.equals("minecraft:wither_skeleton")) m.spawns.add("s:Nether Fortress");
         if (id.equals("minecraft:ender_dragon")) m.spawns.add("e:Enter END");
+    }
+
+    /** "ocean_monument" as "Ocean Monument", the way GTNH names its structures. */
+    private static String title(String path) {
+        StringBuilder out = new StringBuilder();
+        for (String word : path.split("_")) {
+            if (word.isEmpty()) continue;
+            if (!out.isEmpty()) out.append(' ');
+            out.append(Character.toUpperCase(word.charAt(0))).append(word, 1, word.length());
+        }
+        return out.toString();
+    }
+
+    private static Registry<net.minecraft.world.level.levelgen.structure.Structure> structures(MinecraftServer server) {
+        //#if >=26.1.2
+        return server.registryAccess().lookupOrThrow(Registries.STRUCTURE);
+        //#else
+        return server.registryAccess().registryOrThrow(Registries.STRUCTURE);
+        //#endif
     }
 
     private static Registry<Biome> biomes(MinecraftServer server) {

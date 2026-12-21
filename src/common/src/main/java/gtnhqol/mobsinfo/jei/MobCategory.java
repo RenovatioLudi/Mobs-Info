@@ -79,6 +79,16 @@ public final class MobCategory implements IRecipeCategory<MobPage> {
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, MobPage page, IFocusGroup focuses) {
         if (!page.unlocked) return;
+        // GTNH's spawn egg slot: using a spawn egg or a spawner opens the mob's page
+        java.util.List<ItemStack> spawners = new java.util.ArrayList<>();
+        //#if >=26.1.2
+        net.minecraft.world.item.SpawnEggItem.byId(page.type).ifPresent(egg -> spawners.add(new ItemStack(egg.value())));
+        //#else
+        net.minecraft.world.item.SpawnEggItem egg = net.minecraft.world.item.SpawnEggItem.byId(page.type);
+        if (egg != null) spawners.add(new ItemStack(egg));
+        //#endif
+        spawners.add(new ItemStack(net.minecraft.world.item.Items.SPAWNER));
+        builder.addSlot(RecipeIngredientRole.INPUT, 38, 44).addItemStacks(spawners);
         for (MobPage.Cell c : page.cells) {
             builder.addSlot(RecipeIngredientRole.OUTPUT, c.x(), c.y())
                     .addItemStack(c.stack())
