@@ -1,4 +1,4 @@
-# Local history only (no remote). Generated trees, build output and dev jars stay out.
+# Generated trees, build output and dev jars stay out.
 Versions/
 dist/
 state/

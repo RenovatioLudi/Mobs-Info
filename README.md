@@ -10,7 +10,7 @@ default key). Each page shows the mob, its max health, where it spawns and what 
 in the item tooltip.
 
 The server works the drops out from the loot tables, so the mod has to be on the server too. A client without the
-server side shows no pages. Put it in single player and it just works.
+server side shows no pages. Single player needs no extra setup.
 
 Hidden mode (`HiddenMode=true` in `config/mobsinfo.properties`) locks a mob's page until you have killed one.
 `/mobsinfo` (or `/mi`) has `help`, `config reload` and, for operators, `hidden <player> unlock|lock|reset|unlockall [mob]`.
