@@ -1,0 +1,23 @@
+//#if 1.20.1
+// Nothing is built here; see forge/build.gradle and fabric/build.gradle.
+//#else
+// Nothing is built here; see neoforge/build.gradle and fabric/build.gradle.
+//#endif
+allprojects {
+    group = mod_group_id
+    version = mod_version
+}
+
+// NEI Rewrite (mod id notenoughitems) is an optional dependency: the mod compiles against its dev jar so it can call
+// codechicken.nei.api.API, and the jar is never bundled. The jars come from the NEI port's tools/build.sh
+// (dist/dev/notenoughitems-DEV-<mc>-<loader>.jar). Set NEI_DEV_DIR (or -Pnei_dev_dir=...) when they are somewhere else.
+// The default path is relative to Versions/<mc>/ of a mod folder next to this one (QOL mods/<mod>/Versions/<mc>).
+ext.neiDevJar = { String loader ->
+    def dir = System.getenv('NEI_DEV_DIR') ?: findProperty('nei_dev_dir') ?: "${rootDir}/../../../../NEI port/dist/dev"
+    def jar = file("$dir/notenoughitems-DEV-${minecraft_version}-${loader}.jar")
+    if (!jar.isFile()) {
+        throw new GradleException("NEI dev jar not found: $jar. Build it with the NEI port's tools/build.sh $minecraft_version, " +
+                "or point NEI_DEV_DIR at the folder that has it.")
+    }
+    return files(jar)
+}

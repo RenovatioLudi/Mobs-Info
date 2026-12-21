@@ -1,0 +1,7 @@
+# The Minecraft versions, oldest first, and where tools/build.sh generates each one's tree (relative to this folder).
+1.20.1 Versions/1.20.1
+1.21.1 Versions/1.21.1
+26.1.2 Versions/26.1.2
+26.2 Versions/26.2
+26.3 Versions/26.3
+26.4 Versions/26.4

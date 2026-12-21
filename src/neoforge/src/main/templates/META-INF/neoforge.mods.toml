@@ -1,0 +1,40 @@
+#?if 1.21.1
+modLoader="javafml"
+loaderVersion="[4,)"
+#?endif
+license="${mod_license}"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+authors="${mod_authors}"
+description='''
+A client-side quality of life mod ported from GT New Horizons, made by ${mod_authors}. Not affiliated with the GTNH team.
+'''
+
+[[dependencies.${mod_id}]]
+    modId="neoforge"
+    type="required"
+    #?if <=26.1.2
+    versionRange="${neo_version_range}"
+    #?else
+    versionRange="[${neo_version},)"
+    #?endif
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="minecraft"
+    type="required"
+    versionRange="${minecraft_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+# NEI Rewrite is optional: the mod adds to it when it is installed and runs without it.
+[[dependencies.${mod_id}]]
+    modId="notenoughitems"
+    type="optional"
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="CLIENT"
