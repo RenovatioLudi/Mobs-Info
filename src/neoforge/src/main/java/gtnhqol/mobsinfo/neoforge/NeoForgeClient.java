@@ -10,6 +10,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import net.neoforged.neoforge.common.NeoForge;
 
@@ -43,6 +44,9 @@ public final class NeoForgeClient {
         //#endif
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
             while (open.consumeClick()) ClientState.open.run();
+        });
+        NeoForge.EVENT_BUS.addListener((ScreenEvent.MouseScrolled.Pre e) -> {
+            if (gtnhqol.mobsinfo.client.Zoom.scroll(e.getScrollDeltaY())) e.setCanceled(true);
         });
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> ClientState.disconnected());
     }

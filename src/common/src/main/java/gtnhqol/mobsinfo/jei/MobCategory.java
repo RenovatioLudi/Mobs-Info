@@ -118,10 +118,11 @@ public final class MobCategory implements IRecipeCategory<MobPage> {
                 for (MobPage.Line t : page.titles) first |= t.y() + 11 == y;
                 if (!first) Gfx.blit(g, Gfx.MOB_TEX, 6, y - 1, 0, 193, 144, 2);
             }
+            gtnhqol.mobsinfo.client.Zoom.check(page, mouseX, mouseY);
             var entity = page.entity();
             if (entity != null) {
                 try {
-                    EntityPreview.draw(g, entity, 1f, mouseX, mouseY);
+                    EntityPreview.draw(g, entity, page.zoom(), mouseX, mouseY);
                 } catch (RuntimeException | LinkageError e) {
                     if (page.previewFailed++ == 0) MobsInfo.LOGGER.warn("Mobs Info could not draw {}", page.mob.id, e);
                 }

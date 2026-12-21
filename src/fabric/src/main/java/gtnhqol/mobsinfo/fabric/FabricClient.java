@@ -8,6 +8,8 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 //#if <=1.21.1
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 //#else
@@ -47,6 +49,8 @@ public final class FabricClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             while (open.consumeClick()) ClientState.open.run();
         });
+        ScreenEvents.BEFORE_INIT.register((mc, screen, w, h) -> ScreenMouseEvents.allowMouseScroll(screen)
+                .register((s, mx, my, horizontal, vertical) -> !gtnhqol.mobsinfo.client.Zoom.scroll(vertical)));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> ClientState.disconnected());
     }
 }

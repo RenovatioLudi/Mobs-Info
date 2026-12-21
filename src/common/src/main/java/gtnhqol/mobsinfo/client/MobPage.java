@@ -19,7 +19,7 @@ import net.minecraft.world.item.ItemStack;
  * One Mob Info page: the data of a mob and its layout, computed the way GTNH's MobHandler computes it.
  * Positions are in the 168 px wide cell, origin at the cell's top left.
  */
-public final class MobPage {
+public final class MobPage implements Zoom.Target {
 
     public static final int WIDTH = 168;
     public static final int COLOR_DEFAULT = 0xFF555555;
@@ -59,6 +59,17 @@ public final class MobPage {
     private LivingEntity entity;
     /** How many times drawing the mob failed; the category logs the first. */
     public int previewFailed;
+    private float zoom = 1f;
+
+    @Override
+    public float zoom() {
+        return zoom;
+    }
+
+    @Override
+    public void zoom(float zoom) {
+        this.zoom = zoom;
+    }
 
     public MobPage(SyncData.Mob mob, boolean unlocked, Set<String> allPlaces) {
         this.mob = mob;
@@ -150,6 +161,8 @@ public final class MobPage {
         int[] counts = new int[3];
         int last = -1;
         for (SyncData.Drop d : mob.drops) {
+            Item known = BuiltInRegistries.ITEM.getOptional(MobsInfo.parse(d.item)).orElse(null);
+            if (known == null) continue;
             if (last == d.type) {
                 xoffset += ITEM_X;
                 if (xoffset >= xorigin + ITEM_X * ITEMS_PER_ROW) {

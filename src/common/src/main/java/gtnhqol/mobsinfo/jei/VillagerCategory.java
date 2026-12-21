@@ -91,10 +91,11 @@ public final class VillagerCategory implements IRecipeCategory<VillagerPage> {
     //#endif
         Gfx.blit(g, Gfx.VILLAGER_TEX, 0, 0, 0, 0, 168, 105);
         for (VillagerPage.Cell c : page.cells) Gfx.blit(g, Gfx.VILLAGER_TEX, c.stripX(), c.stripY(), 0, 192, 77, 18);
+        gtnhqol.mobsinfo.client.Zoom.check(page, mouseX, mouseY);
         var entity = page.entity();
         if (entity != null) {
             try {
-                EntityPreview.draw(g, entity, 1f, mouseX, mouseY);
+                EntityPreview.draw(g, entity, page.zoom(), mouseX, mouseY);
             } catch (RuntimeException | LinkageError e) {
                 if (page.previewFailed++ == 0) MobsInfo.LOGGER.warn("Mobs Info could not draw {}", page.villager.profession, e);
             }

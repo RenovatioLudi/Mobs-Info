@@ -19,7 +19,7 @@ import net.minecraft.world.entity.npc.Villager;
 //#endif
 
 /** One Villager Trades page: a profession and its trade grid (GTNH VillagerTradesHandler). */
-public final class VillagerPage {
+public final class VillagerPage implements Zoom.Target {
 
     public record Cell(ItemStack in1, ItemStack in2, ItemStack out, int x, int y, int stripX, int stripY, SyncData.Trade trade) {}
 
@@ -30,6 +30,17 @@ public final class VillagerPage {
     public final int height;
     private LivingEntity entity;
     public int previewFailed;
+    private float zoom = 1f;
+
+    @Override
+    public float zoom() {
+        return zoom;
+    }
+
+    @Override
+    public void zoom(float zoom) {
+        this.zoom = zoom;
+    }
 
     public VillagerPage(SyncData.Villager v) {
         this.villager = v;
