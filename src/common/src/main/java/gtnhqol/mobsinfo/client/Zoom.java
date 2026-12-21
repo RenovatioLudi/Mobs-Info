@@ -28,6 +28,11 @@ public final class Zoom {
         }
     }
 
+    /** Forgets the page, which holds an entity of the world just left. */
+    public static void clear() {
+        hovered = null;
+    }
+
     /** True when the wheel moved a preview's zoom and must not scroll anything else. */
     public static boolean scroll(double delta) {
         if (hovered == null || delta == 0 || System.nanoTime() - stamp > 200_000_000L) return false;
