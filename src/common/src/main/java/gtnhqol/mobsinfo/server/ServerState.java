@@ -147,7 +147,7 @@ public final class ServerState {
             ctx.getSource().sendFailure(Component.translatable("mobsinfo.commandhandler.generic_help"));
             return 0;
         });
-        root.then(Commands.literal("help").requires(ServerState::owner).executes(ctx -> {
+        root.then(Commands.literal("help").executes(ctx -> {
             ctx.getSource().sendSuccess(() -> Component.translatable("mobsinfo.command.help.possible_commands"), false);
             for (String usage : new String[] {"help", "config reload",
                     "hidden <player> <unlock/lock/reset/unlockall> [mob name]"}) {

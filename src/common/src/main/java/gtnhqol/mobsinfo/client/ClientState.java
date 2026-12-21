@@ -45,6 +45,7 @@ public final class ClientState {
     public static void disconnected() {
         sync = new SyncData();
         KILLED.clear();
+        Zoom.clear();
         onChange.run();
     }
 

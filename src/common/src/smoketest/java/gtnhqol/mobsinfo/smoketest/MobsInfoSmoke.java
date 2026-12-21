@@ -143,7 +143,9 @@ public final class MobsInfoSmoke {
             }
             case "expect" -> { // expect <probe> <value>
                 String got = probe(a);
-                check(a[1] + " == " + a[a.length - 1], got.equals(a[a.length - 1]), got);
+                // the expected value is everything after the probe and its arguments ("drop" takes two)
+                String want = String.join(" ", java.util.Arrays.copyOfRange(a, a[1].equals("drop") ? 4 : 2, a.length));
+                check(line + " (" + want + ")", got.equals(want), got);
             }
             case "print" -> report("PROBE " + line.substring(6) + " = " + probe(a));
             case "quit" -> {
