@@ -73,8 +73,8 @@ public final class EntityPreview {
 
     //#if 1.21.1
     /** Vanilla's helper scissors its own box in raw coordinates, which misses the page; this is its body without that. */
-    private static void follow(GuiGraphics g, LivingEntity e, int scale, float yOffset, float mx, float my, float tx, float ty) {
-        float cx = BOX_X + tx + BOX_W / 2f, cy = BOX_Y + ty + BOX_H / 2f;
+    private static void follow(GuiGraphics g, LivingEntity e, int scale, float yOffset, float mx, float my) {
+        float cx = BOX_X + BOX_W / 2f, cy = BOX_Y + BOX_H / 2f;
         float xAngle = (float) Math.atan((cx - mx) / 40f);
         float yAngle = (float) Math.atan((cy - my) / 40f);
         org.joml.Quaternionf rotation = new org.joml.Quaternionf().rotateZ((float) Math.PI);

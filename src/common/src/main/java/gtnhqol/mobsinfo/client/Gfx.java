@@ -21,6 +21,12 @@ import net.minecraft.client.renderer.RenderPipelines;
  */
 public final class Gfx {
 
+    /** A number for a lang string's "%.2f": Minecraft turns those into "%s", so it has to arrive already formatted. */
+    public static String dec(double value, int places) {
+        return String.format("%." + places + "f", value);
+    }
+
+
     private Gfx() {}
 
     //#if >=26.1.2

@@ -33,7 +33,7 @@ public final class FishingPage {
             for (SyncData.Fish f : fish) if (f.type == c) in.add(f);
             if (in.isEmpty()) continue;
             int rows = (in.size() + PER_ROW - 1) / PER_ROW;
-            categories.add(new Category(I18n.get("mobsinfo.mobhandlerfishing." + TITLES[c], SHARE[c] * 100d), y, rows));
+            categories.add(new Category(I18n.get("mobsinfo.mobhandlerfishing." + TITLES[c], Gfx.dec(SHARE[c] * 100d, 2)), y, rows));
             for (int i = 0; i < in.size(); i++) {
                 SyncData.Fish f = in.get(i);
                 var item = BuiltInRegistries.ITEM.getOptional(MobsInfo.parse(f.item)).orElse(null);
