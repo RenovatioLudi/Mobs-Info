@@ -36,7 +36,8 @@ public final class VillagerScanner {
             SyncData.Villager v = new SyncData.Villager();
             v.profession = id;
             try {
-                for (int level = 1; level <= 5; level++) sample(server, profession, level, v);
+                int samples = id.endsWith("cartographer") ? 20 : SAMPLES; // map listings search for structures
+                for (int level = 1; level <= 5; level++) sample(server, profession, level, v, samples);
             } catch (RuntimeException | LinkageError e) {
                 MobsInfo.LOGGER.warn("Mobs Info could not read the trades of {}", id, e);
                 continue;
@@ -46,7 +47,7 @@ public final class VillagerScanner {
         data.villagers.sort(java.util.Comparator.comparing((SyncData.Villager x) -> x.profession));
     }
 
-    private static void sample(MinecraftServer server, VillagerProfession profession, int level, SyncData.Villager out) {
+    private static void sample(MinecraftServer server, VillagerProfession profession, int level, SyncData.Villager out, int samples) {
         //#if >=26.1.2
         Villager villager = MobsInfo.villagerType().create(server.overworld(), EntitySpawnReason.LOAD);
         //#else
@@ -62,7 +63,7 @@ public final class VillagerScanner {
         Map<String, SyncData.Trade> seen = new LinkedHashMap<>();
         Map<String, Integer> counts = new LinkedHashMap<>();
         int total = 0;
-        for (int i = 0; i < SAMPLES; i++) {
+        for (int i = 0; i < samples; i++) {
             villager.setOffers(null);
             Map<String, Boolean> inThisVillager = new LinkedHashMap<>();
             for (MerchantOffer offer : villager.getOffers()) {
@@ -86,7 +87,7 @@ public final class VillagerScanner {
         for (Map.Entry<String, SyncData.Trade> e : seen.entrySet()) {
             SyncData.Trade t = e.getValue();
             int c = counts.getOrDefault(e.getKey(), 0);
-            t.chance = (double) c / SAMPLES;
+            t.chance = (double) c / samples;
             t.realChance = total == 0 ? 0 : (double) c / total;
             out.trades.add(t);
         }

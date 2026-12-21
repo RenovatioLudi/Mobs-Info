@@ -110,7 +110,7 @@ public final class MobScanner {
                 SyncData.Fish f = new SyncData.Fish();
                 f.item = it.id;
                 f.type = c;
-                f.chance = share[c] * it.base;
+                f.chance = share[c] * it.baseProbability;
                 f.enchant = it.enchant;
                 f.damage = it.damage;
                 data.fishing.add(f);

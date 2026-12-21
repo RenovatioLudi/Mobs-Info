@@ -32,6 +32,8 @@ public final class LootAnalyzer {
         public final String id;
         /** Average count per kill: player kill, Looting 0. */
         public double base;
+        /** The chance the item drops at all per kill (the count left out): what a fishing catch share needs. */
+        public double baseProbability;
         /** Average count per kill when nobody with a player credit killed it. */
         public double noPlayer;
         /** Average count per kill with Looting 3. */
@@ -60,6 +62,7 @@ public final class LootAnalyzer {
 
     private static final class Acc {
         double expected;
+        double prob;
         int enchant = -1;
         boolean damage;
         final Set<String> notes = new LinkedHashSet<>();
@@ -96,7 +99,10 @@ public final class LootAnalyzer {
         for (Map.Entry<String, Acc> e : acc.entrySet()) {
             Item it = items.computeIfAbsent(e.getKey(), Item::new);
             Acc a = e.getValue();
-            if (slot == 0) it.base = a.expected;
+            if (slot == 0) {
+                it.base = a.expected;
+                it.baseProbability = a.prob;
+            }
             else if (slot == 1) it.noPlayer = a.expected;
             else it.looting3 = a.expected;
             if (a.enchant >= 0) it.enchant = a.enchant;
@@ -138,6 +144,7 @@ public final class LootAnalyzer {
             } else if (l.count > 0) {
                 Acc a = out.computeIfAbsent(l.item, x -> new Acc());
                 a.expected += k * l.count;
+                a.prob += k;
                 if (l.enchant >= 0) a.enchant = l.enchant;
                 a.damage |= l.damage;
                 if (ctx.collectNotes) {

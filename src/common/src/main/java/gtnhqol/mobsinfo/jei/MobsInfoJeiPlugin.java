@@ -29,6 +29,7 @@ public final class MobsInfoJeiPlugin implements IModPlugin {
     private static List<MobPage> mobs = new ArrayList<>();
     private static List<VillagerPage> villagers = new ArrayList<>();
     private static List<FishingPage> fishing = new ArrayList<>();
+    private static Object lastSync;
 
     //#if >=26.1.2
     @Override
@@ -49,6 +50,13 @@ public final class MobsInfoJeiPlugin implements IModPlugin {
     }
 
     @Override
+    public void registerRecipeCatalysts(mezz.jei.api.registration.IRecipeCatalystRegistration registration) {
+        // GTNH: a fishing rod as an ingredient (U) opens the Fishing page (MobHandlerFishing.loadUsageRecipes)
+        registration.addRecipeCatalyst(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.FISHING_ROD),
+                FishingCategory.TYPE);
+    }
+
+    @Override
     public void onRuntimeAvailable(IJeiRuntime jei) {
         runtime = jei;
         ClientState.onChange = MobsInfoJeiPlugin::refresh;
@@ -62,6 +70,7 @@ public final class MobsInfoJeiPlugin implements IModPlugin {
         mobs = new ArrayList<>();
         villagers = new ArrayList<>();
         fishing = new ArrayList<>();
+        lastSync = null;
         ClientState.onChange = () -> {};
         ClientState.open = () -> {};
     }
@@ -70,21 +79,25 @@ public final class MobsInfoJeiPlugin implements IModPlugin {
         if (runtime == null) return;
         IRecipeManager manager = runtime.getRecipeManager();
         if (!mobs.isEmpty()) manager.hideRecipes(MobCategory.TYPE, mobs);
+        mobs = ClientState.sync.mobEnabled ? ClientState.buildMobPages() : new ArrayList<>();
+        MobCategory.height = 105;
+        for (MobPage p : mobs) MobCategory.height = Math.max(MobCategory.height, p.height);
+        if (!mobs.isEmpty()) manager.addRecipes(MobCategory.TYPE, mobs);
+
+        // the villager and fishing pages change only with the server's data, not with the killed list
+        if (lastSync == ClientState.sync) return;
+        lastSync = ClientState.sync;
         if (!villagers.isEmpty()) manager.hideRecipes(VillagerCategory.TYPE, villagers);
         if (!fishing.isEmpty()) manager.hideRecipes(FishingCategory.TYPE, fishing);
-        mobs = ClientState.sync.mobEnabled ? ClientState.buildMobPages() : new ArrayList<>();
         villagers = ClientState.sync.villagerEnabled ? ClientState.buildVillagerPages() : new ArrayList<>();
         fishing = new ArrayList<>();
         if (ClientState.sync.fishingEnabled && !ClientState.sync.fishing.isEmpty()) {
             fishing.add(new FishingPage(ClientState.sync.fishing));
         }
-        MobCategory.height = 105;
-        for (MobPage p : mobs) MobCategory.height = Math.max(MobCategory.height, p.height);
         VillagerCategory.height = 105;
         for (VillagerPage p : villagers) VillagerCategory.height = Math.max(VillagerCategory.height, p.height);
         FishingCategory.height = 105;
         for (FishingPage p : fishing) FishingCategory.height = Math.max(FishingCategory.height, p.height);
-        if (!mobs.isEmpty()) manager.addRecipes(MobCategory.TYPE, mobs);
         if (!villagers.isEmpty()) manager.addRecipes(VillagerCategory.TYPE, villagers);
         if (!fishing.isEmpty()) manager.addRecipes(FishingCategory.TYPE, fishing);
     }

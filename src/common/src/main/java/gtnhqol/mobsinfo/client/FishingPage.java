@@ -26,7 +26,7 @@ public final class FishingPage {
 
     public FishingPage(List<SyncData.Fish> fish) {
         String[] keys = {"title", "format", "format_1", "format_2", "format_3", "format_4"};
-        for (String k : keys) header.add(I18n.get("mobsinfo.mobhandlerfishing." + k));
+        for (String k : keys) header.add(net.minecraft.locale.Language.getInstance().getOrDefault("mobsinfo.mobhandlerfishing." + k));
         int y = START_Y;
         for (int c = 0; c < 3; c++) {
             List<SyncData.Fish> in = new ArrayList<>();
