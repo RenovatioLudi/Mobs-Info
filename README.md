@@ -1,13 +1,13 @@
 # Mobs Info
 
-Mobs Info adds a Mob Info page to JEI (or NEI Rewrite) for Minecraft 1.20.1 (Forge, Fabric) and 1.21.1, 26.1.2, 26.2,
+Mobs Info adds Mob Info, Villager Trades and Fishing pages to JEI (or NEI Rewrite) for Minecraft 1.20.1 (Forge, Fabric) and 1.21.1, 26.1.2, 26.2,
 26.3 and 26.4 (NeoForge, Fabric). It is a port of GTNewHorizons/Mobs-Info at tag 0.6.0-GTNH. Not affiliated with the
 GTNH team.
 
 ## Guide
-Open the recipe viewer and look for the Mob Info category, or bind "Open Mobs Info GUI" in the controls (it has no
+Open the recipe viewer and look for the Mob Info, Villager Trades and Fishing categories, or bind "Open Mobs Info GUI" in the controls (it has no
 default key). Each page shows the mob, its max health, where it spawns and what it drops, with the chance of each drop
-in the item tooltip.
+in the item tooltip. The mouse wheel over a mob or villager preview zooms it.
 
 The server works the drops out from the loot tables, so the mod has to be on the server too. A client without the
 server side shows no pages. Single player needs no extra setup.
@@ -17,8 +17,8 @@ Hidden mode (`HiddenMode=true` in `config/mobsinfo.properties`) locks a mob's pa
 
 ## What is not the same as GTNH
 - Drops come from the loot tables, split into Normal and Rare at 5 %, not from simulating the mob's drop code.
-- The Villager Trades and Fishing pages, the mouse wheel zoom on the preview, and the equipment drops are not in yet.
-- JEI gives all pages of a category one height, so every Mob Info page is as tall as the tallest one.
+- Equipment drops and cycling through random enchants and damage are not in yet.
+- JEI gives all pages of a category one height, so every page is as tall as the tallest one in its category.
 - The config is a properties file, and MobOverrides.json, custom drops and the Java API are not ported.
 
 ## Building
