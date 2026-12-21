@@ -25,6 +25,38 @@ public final class SyncData {
     public boolean fishingEnabled = true;
     public boolean hidden = false;
     public final List<Mob> mobs = new ArrayList<>();
+    public final List<Fish> fishing = new ArrayList<>();
+    public final List<Villager> villagers = new ArrayList<>();
+
+    /** One item of the fishing page: type 0 fish, 1 junk, 2 treasure; chance is the share of one catch (0 to 1). */
+    public static final class Fish {
+        public String item = "minecraft:air";
+        public int count = 1;
+        public int type;
+        public double chance;
+        public int enchant = -1;
+        public boolean damage;
+    }
+
+    /** One trade of a villager profession; chances are shares (0 to 1). */
+    public static final class Trade {
+        public int level = 1;
+        public String in1 = "minecraft:air";
+        public int in1Count = 1;
+        public String in2 = "";
+        public int in2Count;
+        public String out = "minecraft:air";
+        public int outCount = 1;
+        /** Chance that the trade is offered once its level is reached. */
+        public double chance;
+        /** Chance of one pick landing on it. */
+        public double realChance;
+    }
+
+    public static final class Villager {
+        public String profession = "";
+        public final List<Trade> trades = new ArrayList<>();
+    }
 
     /** One drop of a mob (GTNH MobDrop). {@code chance} is in hundredths of a percent: 10000 is 100 %. */
     public static final class Drop {
@@ -83,8 +115,71 @@ public final class SyncData {
                     for (String n : d.notes) out.writeUTF(n);
                 }
             }
+            writeExtras(out);
         }
         return bytes.toByteArray();
+    }
+
+    private void writeExtras(DataOutputStream out) throws IOException {
+        out.writeInt(fishing.size());
+        for (Fish f : fishing) {
+            out.writeUTF(f.item);
+            out.writeInt(f.count);
+            out.writeByte(f.type);
+            out.writeDouble(f.chance);
+            out.writeInt(f.enchant);
+            out.writeBoolean(f.damage);
+        }
+        out.writeInt(villagers.size());
+        for (Villager v : villagers) {
+            out.writeUTF(v.profession);
+            out.writeInt(v.trades.size());
+            for (Trade t : v.trades) {
+                out.writeInt(t.level);
+                out.writeUTF(t.in1);
+                out.writeInt(t.in1Count);
+                out.writeUTF(t.in2);
+                out.writeInt(t.in2Count);
+                out.writeUTF(t.out);
+                out.writeInt(t.outCount);
+                out.writeDouble(t.chance);
+                out.writeDouble(t.realChance);
+            }
+        }
+    }
+
+    private void readExtras(DataInputStream in) throws IOException {
+        int n = in.readInt();
+        for (int i = 0; i < n; i++) {
+            Fish f = new Fish();
+            f.item = in.readUTF();
+            f.count = in.readInt();
+            f.type = in.readByte();
+            f.chance = in.readDouble();
+            f.enchant = in.readInt();
+            f.damage = in.readBoolean();
+            fishing.add(f);
+        }
+        n = in.readInt();
+        for (int i = 0; i < n; i++) {
+            Villager v = new Villager();
+            v.profession = in.readUTF();
+            int t = in.readInt();
+            for (int j = 0; j < t; j++) {
+                Trade tr = new Trade();
+                tr.level = in.readInt();
+                tr.in1 = in.readUTF();
+                tr.in1Count = in.readInt();
+                tr.in2 = in.readUTF();
+                tr.in2Count = in.readInt();
+                tr.out = in.readUTF();
+                tr.outCount = in.readInt();
+                tr.chance = in.readDouble();
+                tr.realChance = in.readDouble();
+                v.trades.add(tr);
+            }
+            villagers.add(v);
+        }
     }
 
     /** Reads a payload written by {@link #toBytes()}; the kind byte has been checked by the caller. */
@@ -122,6 +217,7 @@ public final class SyncData {
                 }
                 sync.mobs.add(m);
             }
+            sync.readExtras(in);
         }
         return sync;
     }

@@ -209,7 +209,7 @@ public final class MobPage {
         return out;
     }
 
-    private static boolean advancedTooltips() {
+    public static boolean advancedTooltips() {
         return Minecraft.getInstance().options.advancedItemTooltips;
     }
 

@@ -2,11 +2,14 @@ package gtnhqol.mobsinfo.jei;
 
 import gtnhqol.mobsinfo.MobsInfo;
 import gtnhqol.mobsinfo.client.ClientState;
+import gtnhqol.mobsinfo.client.FishingPage;
 import gtnhqol.mobsinfo.client.MobPage;
+import gtnhqol.mobsinfo.client.VillagerPage;
 import java.util.ArrayList;
 import java.util.List;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
+import mezz.jei.api.recipe.IRecipeManager;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.runtime.IJeiRuntime;
 //#if >=26.1.2
@@ -16,14 +19,16 @@ import net.minecraft.resources.ResourceLocation;
 //#endif
 
 /**
- * Registers the Mob Info category with JEI (NEI Rewrite serves the same API). The category starts empty: the pages are
+ * Registers the three categories with JEI (NEI Rewrite serves the same API). The categories start empty: the pages are
  * built when the server's data arrives and added to JEI's recipe manager then, replaced when the data changes.
  */
 @JeiPlugin
 public final class MobsInfoJeiPlugin implements IModPlugin {
 
     private static IJeiRuntime runtime;
-    private static List<MobPage> shown = new ArrayList<>();
+    private static List<MobPage> mobs = new ArrayList<>();
+    private static List<VillagerPage> villagers = new ArrayList<>();
+    private static List<FishingPage> fishing = new ArrayList<>();
 
     //#if >=26.1.2
     @Override
@@ -39,7 +44,8 @@ public final class MobsInfoJeiPlugin implements IModPlugin {
 
     @Override
     public void registerCategories(IRecipeCategoryRegistration registration) {
-        registration.addRecipeCategories(new MobCategory(registration.getJeiHelpers().getGuiHelper()));
+        var helper = registration.getJeiHelpers().getGuiHelper();
+        registration.addRecipeCategories(new MobCategory(helper), new VillagerCategory(helper), new FishingCategory(helper));
     }
 
     @Override
@@ -53,19 +59,33 @@ public final class MobsInfoJeiPlugin implements IModPlugin {
     @Override
     public void onRuntimeUnavailable() {
         runtime = null;
-        shown = new ArrayList<>();
+        mobs = new ArrayList<>();
+        villagers = new ArrayList<>();
+        fishing = new ArrayList<>();
         ClientState.onChange = () -> {};
         ClientState.open = () -> {};
     }
 
     private static void refresh() {
         if (runtime == null) return;
-        var manager = runtime.getRecipeManager();
-        if (!shown.isEmpty()) manager.hideRecipes(MobCategory.TYPE, shown);
-        shown = new ArrayList<>();
-        if (ClientState.sync.mobEnabled) shown = ClientState.buildMobPages();
+        IRecipeManager manager = runtime.getRecipeManager();
+        if (!mobs.isEmpty()) manager.hideRecipes(MobCategory.TYPE, mobs);
+        if (!villagers.isEmpty()) manager.hideRecipes(VillagerCategory.TYPE, villagers);
+        if (!fishing.isEmpty()) manager.hideRecipes(FishingCategory.TYPE, fishing);
+        mobs = ClientState.sync.mobEnabled ? ClientState.buildMobPages() : new ArrayList<>();
+        villagers = ClientState.sync.villagerEnabled ? ClientState.buildVillagerPages() : new ArrayList<>();
+        fishing = new ArrayList<>();
+        if (ClientState.sync.fishingEnabled && !ClientState.sync.fishing.isEmpty()) {
+            fishing.add(new FishingPage(ClientState.sync.fishing));
+        }
         MobCategory.height = 105;
-        for (MobPage p : shown) MobCategory.height = Math.max(MobCategory.height, p.height);
-        if (!shown.isEmpty()) manager.addRecipes(MobCategory.TYPE, shown);
+        for (MobPage p : mobs) MobCategory.height = Math.max(MobCategory.height, p.height);
+        VillagerCategory.height = 105;
+        for (VillagerPage p : villagers) VillagerCategory.height = Math.max(VillagerCategory.height, p.height);
+        FishingCategory.height = 105;
+        for (FishingPage p : fishing) FishingCategory.height = Math.max(FishingCategory.height, p.height);
+        if (!mobs.isEmpty()) manager.addRecipes(MobCategory.TYPE, mobs);
+        if (!villagers.isEmpty()) manager.addRecipes(VillagerCategory.TYPE, villagers);
+        if (!fishing.isEmpty()) manager.addRecipes(FishingCategory.TYPE, fishing);
     }
 }

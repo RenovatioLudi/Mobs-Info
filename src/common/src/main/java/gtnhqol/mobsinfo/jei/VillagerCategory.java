@@ -1,0 +1,129 @@
+package gtnhqol.mobsinfo.jei;
+
+import gtnhqol.mobsinfo.MobsInfo;
+import gtnhqol.mobsinfo.client.EntityPreview;
+import gtnhqol.mobsinfo.client.Gfx;
+import gtnhqol.mobsinfo.client.VillagerPage;
+import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
+import mezz.jei.api.gui.builder.ITooltipBuilder;
+import mezz.jei.api.gui.drawable.IDrawable;
+import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
+import mezz.jei.api.helpers.IGuiHelper;
+import mezz.jei.api.recipe.IFocusGroup;
+import mezz.jei.api.recipe.RecipeIngredientRole;
+import mezz.jei.api.recipe.category.IRecipeCategory;
+import net.minecraft.client.resources.language.I18n;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+//#if >=26.1.2
+import mezz.jei.api.recipe.types.IRecipeType;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+//#else
+import mezz.jei.api.recipe.RecipeType;
+import net.minecraft.client.gui.GuiGraphics;
+//#endif
+
+/** The Villager Trades category (GTNH VillagerTradesHandler). */
+public final class VillagerCategory implements IRecipeCategory<VillagerPage> {
+
+    //#if >=26.1.2
+    public static final IRecipeType<VillagerPage> TYPE = IRecipeType.create(MobsInfo.id("villager_trades"), VillagerPage.class);
+    //#else
+    public static final RecipeType<VillagerPage> TYPE = RecipeType.create(MobsInfo.MODID, "villager_trades", VillagerPage.class);
+    //#endif
+
+    /** JEI gives a category one height: the tallest page. Set when the pages are built. */
+    public static int height = 105;
+
+    private final IDrawable icon;
+
+    public VillagerCategory(IGuiHelper helper) {
+        this.icon = helper.createDrawableItemStack(new ItemStack(Items.EMERALD));
+    }
+
+    //#if >=26.1.2
+    @Override
+    public IRecipeType<VillagerPage> getRecipeType() {
+        return TYPE;
+    }
+    //#else
+    @Override
+    public RecipeType<VillagerPage> getRecipeType() {
+        return TYPE;
+    }
+    //#endif
+
+    @Override
+    public Component getTitle() {
+        return Component.translatable("gui.mobsinfo.villager_trades");
+    }
+
+    @Override
+    public int getWidth() {
+        return 168;
+    }
+
+    @Override
+    public int getHeight() {
+        return height;
+    }
+
+    @Override
+    public IDrawable getIcon() {
+        return icon;
+    }
+
+    //#if >=26.1.2
+    @Override
+    public void draw(VillagerPage page, IRecipeSlotsView view, GuiGraphicsExtractor g, double mouseX, double mouseY) {
+        drawPage(g, page, mouseX, mouseY);
+    }
+
+    private static void drawPage(GuiGraphicsExtractor g, VillagerPage page, double mouseX, double mouseY) {
+    //#else
+    @Override
+    public void draw(VillagerPage page, IRecipeSlotsView view, GuiGraphics g, double mouseX, double mouseY) {
+        drawPage(g, page, mouseX, mouseY);
+    }
+
+    private static void drawPage(GuiGraphics g, VillagerPage page, double mouseX, double mouseY) {
+    //#endif
+        Gfx.blit(g, Gfx.VILLAGER_TEX, 0, 0, 0, 0, 168, 105);
+        for (VillagerPage.Cell c : page.cells) Gfx.blit(g, Gfx.VILLAGER_TEX, c.stripX(), c.stripY(), 0, 192, 77, 18);
+        var entity = page.entity();
+        if (entity != null) {
+            try {
+                EntityPreview.draw(g, entity, 1f, mouseX, mouseY);
+            } catch (RuntimeException | LinkageError e) {
+                if (page.previewFailed++ == 0) MobsInfo.LOGGER.warn("Mobs Info could not draw {}", page.villager.profession, e);
+            }
+        }
+        int x = 57, y = 17;
+        Gfx.text(g, I18n.get("mobsinfo.villagertradeshandler.name") + page.name, x, y, 0xFF555555);
+        if (gtnhqol.mobsinfo.client.MobPage.advancedTooltips() && Gfx.shift()) {
+            Gfx.text(g, "ID: " + page.villager.profession, x, y += 10, 0xFF555555);
+        }
+        Gfx.text(g, I18n.get("mobsinfo.villagertradeshandler.mod") + page.modName, x, y + 10, 0xFF555555);
+    }
+
+    @Override
+    public void setRecipe(IRecipeLayoutBuilder builder, VillagerPage page, IFocusGroup focuses) {
+        for (VillagerPage.Cell c : page.cells) {
+            builder.addSlot(RecipeIngredientRole.INPUT, c.x(), c.y()).addItemStack(c.in1());
+            if (!c.in2().isEmpty()) builder.addSlot(RecipeIngredientRole.INPUT, c.x() + 18, c.y()).addItemStack(c.in2());
+            builder.addSlot(RecipeIngredientRole.OUTPUT, c.x() + 59, c.y()).addItemStack(c.out());
+        }
+    }
+
+    @Override
+    public void getTooltip(ITooltipBuilder tooltip, VillagerPage page, IRecipeSlotsView view, double mx, double my) {
+        for (VillagerPage.Cell c : page.cells) {
+            if (mx >= c.stripX() + 35 && mx < c.stripX() + 59 && my >= c.stripY() && my < c.stripY() + 18) {
+                tooltip.add(Component.literal(I18n.get("mobsinfo.villagertradeshandler.chance", c.trade().chance * 100d)));
+                tooltip.add(Component.literal(I18n.get("mobsinfo.villagertradeshandler.real_chance", c.trade().realChance * 100d)));
+                break;
+            }
+        }
+    }
+}

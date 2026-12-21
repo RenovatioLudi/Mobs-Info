@@ -38,6 +38,24 @@ public final class MobsInfo {
     private MobsInfo() {
     }
 
+    /** EntityType.VILLAGER is not a constant of EntityType in every version, so it is looked up. */
+    @SuppressWarnings("unchecked")
+    public static net.minecraft.world.entity.EntityType<
+            //#if >=26.1.2
+            net.minecraft.world.entity.npc.villager.Villager
+            //#else
+            net.minecraft.world.entity.npc.Villager
+            //#endif
+            > villagerType() {
+        return (net.minecraft.world.entity.EntityType<
+                //#if >=26.1.2
+                net.minecraft.world.entity.npc.villager.Villager
+                //#else
+                net.minecraft.world.entity.npc.Villager
+                //#endif
+                >) net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getOptional(id("minecraft", "villager")).orElseThrow();
+    }
+
     //#if >=26.1.2
     public static Identifier id(String path) {
         return Identifier.fromNamespaceAndPath(MODID, path);

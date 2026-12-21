@@ -49,8 +49,6 @@ public final class MobScanner {
         data.villagerEnabled = MobsInfoConfig.VILLAGER_ENABLED;
         data.fishingEnabled = MobsInfoConfig.FISHING_ENABLED;
         data.hidden = MobsInfoConfig.HIDDEN_MODE;
-        if (!data.mobEnabled) return data;
-
         LootAnalyzer analyzer = new LootAnalyzer(new LootAnalyzer.Resolver() {
             @Override
             public JsonObject table(String id) {
@@ -62,6 +60,15 @@ public final class MobScanner {
                 return itemTag(id);
             }
         });
+        if (data.mobEnabled) scanMobs(server, data, analyzer);
+        if (data.fishingEnabled) scanFishing(data, analyzer, server);
+        if (data.villagerEnabled) VillagerScanner.scan(server, data);
+        MobsInfo.LOGGER.info("Mobs Info: mapped {} mobs, {} fishing items, {} professions in {} ms", data.mobs.size(),
+                data.fishing.size(), data.villagers.size(), System.currentTimeMillis() - start);
+        return data;
+    }
+
+    private static void scanMobs(MinecraftServer server, SyncData data, LootAnalyzer analyzer) {
         Registry<Biome> biomes = biomes(server);
         for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
             String id = String.valueOf(BuiltInRegistries.ENTITY_TYPE.getKey(type));
@@ -89,8 +96,26 @@ public final class MobScanner {
             data.mobs.add(m);
         }
         data.mobs.sort(Comparator.comparing((SyncData.Mob x) -> x.id));
-        MobsInfo.LOGGER.info("Mobs Info: mapped {} mobs in {} ms", data.mobs.size(), System.currentTimeMillis() - start);
-        return data;
+    }
+
+    /** The three fishing categories, each a table of its own (GTNH: FishingHooks.fish, junk, treasure; 85, 10 and 5 %). */
+    private static void scanFishing(SyncData data, LootAnalyzer analyzer, MinecraftServer server) {
+        String[] names = {"fish", "junk", "treasure"};
+        double[] share = {0.85, 0.10, 0.05};
+        for (int c = 0; c < 3; c++) {
+            JsonObject table = readTable(server, "minecraft:gameplay/fishing/" + names[c]);
+            if (table == null) continue;
+            for (LootAnalyzer.Item it : analyzer.analyze(table)) {
+                if (!BuiltInRegistries.ITEM.containsKey(MobsInfo.parse(it.id)) || it.base <= 1e-9) continue;
+                SyncData.Fish f = new SyncData.Fish();
+                f.item = it.id;
+                f.type = c;
+                f.chance = share[c] * it.base;
+                f.enchant = it.enchant;
+                f.damage = it.damage;
+                data.fishing.add(f);
+            }
+        }
     }
 
     private static void addDrops(SyncData.Mob m, List<LootAnalyzer.Item> items) {

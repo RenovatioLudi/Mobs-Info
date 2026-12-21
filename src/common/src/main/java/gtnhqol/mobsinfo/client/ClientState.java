@@ -70,4 +70,14 @@ public final class ClientState {
                 .thenComparing(p -> p.name));
         return pages;
     }
+
+    /** Villager professions: Minecraft's first, then by mod, then by name (VillagerTradesHandler.sortCachedRecipes). */
+    public static List<VillagerPage> buildVillagerPages() {
+        List<VillagerPage> pages = new ArrayList<>();
+        for (SyncData.Villager v : sync.villagers) pages.add(new VillagerPage(v));
+        pages.sort(Comparator.<VillagerPage, Boolean>comparing(p -> !p.modName.equals("Minecraft"))
+                .thenComparing(p -> p.modName)
+                .thenComparing(p -> p.name));
+        return pages;
+    }
 }

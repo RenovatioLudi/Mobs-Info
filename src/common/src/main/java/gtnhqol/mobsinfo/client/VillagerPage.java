@@ -1,0 +1,87 @@
+package gtnhqol.mobsinfo.client;
+
+import gtnhqol.mobsinfo.MobsInfo;
+import gtnhqol.mobsinfo.data.SyncData;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.language.I18n;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+//#if >=26.1.2
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.npc.villager.Villager;
+//#else
+import net.minecraft.world.entity.npc.Villager;
+//#endif
+
+/** One Villager Trades page: a profession and its trade grid (GTNH VillagerTradesHandler). */
+public final class VillagerPage {
+
+    public record Cell(ItemStack in1, ItemStack in2, ItemStack out, int x, int y, int stripX, int stripY, SyncData.Trade trade) {}
+
+    public final SyncData.Villager villager;
+    public final String name;
+    public final String modName;
+    public final List<Cell> cells = new ArrayList<>();
+    public final int height;
+    private LivingEntity entity;
+    public int previewFailed;
+
+    public VillagerPage(SyncData.Villager v) {
+        this.villager = v;
+        String ns = v.profession.substring(0, Math.max(0, v.profession.indexOf(':')));
+        String path = v.profession.substring(v.profession.indexOf(':') + 1);
+        String key = "entity." + ns + ".villager." + path;
+        this.name = net.minecraft.locale.Language.getInstance().has(key) ? I18n.get(key)
+                : Character.toUpperCase(path.charAt(0)) + path.substring(1).replace('_', ' ');
+        this.modName = ns.equals("minecraft") ? "Minecraft" : MobsInfo.modName.apply(ns);
+        int x = 7, y = 12 + 83;
+        boolean second = false;
+        for (SyncData.Trade t : v.trades) {
+            ItemStack in1 = stack(t.in1, t.in1Count), out = stack(t.out, t.outCount);
+            ItemStack in2 = t.in2.isEmpty() ? ItemStack.EMPTY : stack(t.in2, t.in2Count);
+            if (!in1.isEmpty() && !out.isEmpty()) cells.add(new Cell(in1, in2, out, x, y, x - 1, y - 1, t));
+            if (!second) {
+                x += 59 + 20;
+                second = true;
+            } else {
+                x = 7;
+                y += 20;
+                second = false;
+            }
+        }
+        this.height = y + 30;
+    }
+
+    private static ItemStack stack(String id, int count) {
+        Item item = BuiltInRegistries.ITEM.getOptional(MobsInfo.parse(id)).orElse(null);
+        return item == null ? ItemStack.EMPTY : new ItemStack(item, count);
+    }
+
+    public LivingEntity entity() {
+        if (entity == null) {
+            net.minecraft.world.level.Level level = Minecraft.getInstance().level;
+            var profession = BuiltInRegistries.VILLAGER_PROFESSION.getOptional(MobsInfo.parse(villager.profession)).orElse(null);
+            if (level != null && profession != null) {
+                try {
+                    //#if >=26.1.2
+                    Villager e = MobsInfo.villagerType().create(level, EntitySpawnReason.LOAD);
+                    if (e != null) e.setVillagerData(e.getVillagerData()
+                            .withProfession(BuiltInRegistries.VILLAGER_PROFESSION.wrapAsHolder(profession)));
+                    //#else
+                    Villager e = MobsInfo.villagerType().create(level);
+                    if (e != null) e.setVillagerData(e.getVillagerData().setProfession(profession));
+                    //#endif
+                    entity = e;
+                } catch (RuntimeException | LinkageError ex) {
+                    entity = null;
+                }
+            }
+        }
+        return entity;
+    }
+}
