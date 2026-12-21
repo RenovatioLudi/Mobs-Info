@@ -121,8 +121,8 @@ public final class VillagerCategory implements IRecipeCategory<VillagerPage> {
     public void getTooltip(ITooltipBuilder tooltip, VillagerPage page, IRecipeSlotsView view, double mx, double my) {
         for (VillagerPage.Cell c : page.cells) {
             if (mx >= c.stripX() + 35 && mx < c.stripX() + 59 && my >= c.stripY() && my < c.stripY() + 18) {
-                tooltip.add(Component.literal(I18n.get("mobsinfo.villagertradeshandler.chance", c.trade().chance * 100d)));
-                tooltip.add(Component.literal(I18n.get("mobsinfo.villagertradeshandler.real_chance", c.trade().realChance * 100d)));
+                tooltip.add(Component.literal(I18n.get("mobsinfo.villagertradeshandler.chance", gtnhqol.mobsinfo.client.Gfx.dec(c.trade().chance * 100d, 2))));
+                tooltip.add(Component.literal(I18n.get("mobsinfo.villagertradeshandler.real_chance", gtnhqol.mobsinfo.client.Gfx.dec(c.trade().realChance * 100d, 2))));
                 break;
             }
         }

@@ -39,6 +39,7 @@ public final class MobsInfoSmoke {
     private int waitTicks, menuTicks, errors, passes, fails;
     private boolean started, waitingForWorld;
     private String section = "";
+    private Runnable unhide = () -> {};
     private double lastX = -1, lastY = -1;
 
     public MobsInfoSmoke() {
@@ -165,29 +166,31 @@ public final class MobsInfoSmoke {
         for (IRecipeCategory<?> c : (Iterable<IRecipeCategory<?>>) rt.getRecipeManager().createRecipeCategoryLookup().get().toList()) {
             if (c.getRecipeType().getUid().toString().endsWith(":" + cat)) category = (IRecipeCategory<Object>) c;
         }
-        Object page = null;
-        switch (a[1]) {
-            case "mob" -> {
-                for (MobPage p : ClientState.buildMobPages()) if (p.mob.id.equals(a[2])) page = p;
-            }
-            case "villager" -> {
-                for (VillagerPage p : ClientState.buildVillagerPages()) if (p.villager.profession.equals(a[2])) page = p;
-            }
-            default -> {
-            }
-        }
         if (category == null) {
             check("category " + cat + " is registered", false, "none");
             return;
         }
-        if (a[1].equals("fishing")) {
-            rt.getRecipesGui().showTypes(List.of(category.getRecipeType()));
-        } else if (page == null) {
-            check("page " + a[1] + " " + a[2] + " exists", false, "none");
-            return;
-        } else {
-            rt.getRecipesGui().showRecipes(category, List.of(page), List.of());
+        // NEI Rewrite shows a whole category for showRecipes, so the other pages are hidden (in both viewers)
+        var manager = rt.getRecipeManager();
+        var type = category.getRecipeType();
+        unhide.run();
+        unhide = () -> {};
+        if (!a[1].equals("fishing")) {
+            Object page = null;
+            var others = new java.util.ArrayList<Object>();
+            for (Object r : manager.createRecipeLookup(type).get().toList()) {
+                String id = r instanceof MobPage m ? m.mob.id : r instanceof VillagerPage v ? v.villager.profession : "";
+                if (id.equals(a[2])) page = r;
+                else others.add(r);
+            }
+            if (page == null) {
+                check("page " + a[1] + " " + a[2] + " exists", false, "none");
+                return;
+            }
+            manager.hideRecipes(type, others);
+            unhide = () -> manager.unhideRecipes(type, others);
         }
+        rt.getRecipesGui().showTypes(List.of(type));
         waitTicks = 30;
         report("opened page " + String.join(" ", a));
     }

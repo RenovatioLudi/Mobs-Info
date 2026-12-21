@@ -234,7 +234,7 @@ public final class MobPage implements Zoom.Target {
     public List<String> dropTooltip(SyncData.Drop d) {
         List<String> out = new ArrayList<>();
         double pct = d.chance / 100.0;
-        out.add("\u00a7r" + (d.chance == 0 ? I18n.get("mobsinfo.mobhandler.chance_low") : I18n.get("mobsinfo.mobhandler.chance", pct)));
+        out.add("\u00a7r" + (d.chance == 0 ? I18n.get("mobsinfo.mobhandler.chance_low") : I18n.get("mobsinfo.mobhandler.chance", Gfx.dec(pct, 2))));
         if (d.lootable) out.add("\u00a7r" + I18n.get("mobsinfo.mobhandler.lootable"));
         if (d.playerOnly) out.add("\u00a7r" + I18n.get("mobsinfo.mobhandler.player_only"));
         for (String n : d.notes) out.add(net.minecraft.locale.Language.getInstance().has(n) ? I18n.get(n) : I18n.get("mobsinfo.note.unknown", n.replace("mobsinfo.note.", "")));
