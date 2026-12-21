@@ -19,6 +19,20 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 //#endif
 
+// Test driver (src/smoketest): its own jar for test copies of Prism instances, never part of the published jar.
+// ./gradlew :neoforge:smoketestJar -> neoforge/build/libs/mobsinfo-smoketest-neoforge-<mc>-<version>.jar
+sourceSets {
+    smoketest {
+        java.srcDir '../common/src/smoketest/java'
+        compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+    }
+}
+tasks.register('smoketestJar', Jar) {
+    from sourceSets.smoketest.output
+    archiveBaseName = "mobsinfo-smoketest-neoforge-${minecraft_version}"
+    archiveVersion = mod_version
+}
+
 neoForge {
     version = project.neo_version
 

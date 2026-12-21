@@ -35,7 +35,9 @@ public final class EntityPreview {
         int s = scale(e, zoom);
         float yOffset = 20f / s - e.getBbHeight() / 2f;
         Gfx.scissor(g, BOX_X, BOX_Y, BOX_X + BOX_W, BOX_Y + BOX_H);
-        extract(g, e, s, yOffset, (float) relMX, (float) relMY + 9f);
+        // the entity is drawn in screen space (it ignores the pose), so the box and the mouse move by the pose's offset
+        float tx = g.pose().m20(), ty = g.pose().m21();
+        extract(g, e, s, yOffset, (float) relMX + tx, (float) relMY + 9f + ty, tx, ty);
         Gfx.endScissor(g);
     }
     //#elif >=26.1.2
@@ -43,8 +45,10 @@ public final class EntityPreview {
         int s = scale(e, zoom);
         float yOffset = 20f / s - e.getBbHeight() / 2f;
         Gfx.scissor(g, BOX_X, BOX_Y, BOX_X + BOX_W, BOX_Y + BOX_H);
-        InventoryScreen.extractEntityInInventoryFollowsMouse(
-                g, BOX_X, BOX_Y, BOX_X + BOX_W, BOX_Y + BOX_H, s, yOffset, (float) relMX, (float) relMY + 9f, e);
+        // the entity is drawn in screen space (it ignores the pose), so the box and the mouse move by the pose's offset
+        int tx = Math.round(g.pose().m20()), ty = Math.round(g.pose().m21());
+        InventoryScreen.extractEntityInInventoryFollowsMouse(g, BOX_X + tx, BOX_Y + ty, BOX_X + BOX_W + tx, BOX_Y + BOX_H + ty,
+                s, yOffset, (float) relMX + tx, (float) relMY + 9f + ty, e);
         Gfx.endScissor(g);
     }
     //#elif 1.21.1
@@ -69,8 +73,8 @@ public final class EntityPreview {
 
     //#if 1.21.1
     /** Vanilla's helper scissors its own box in raw coordinates, which misses the page; this is its body without that. */
-    private static void follow(GuiGraphics g, LivingEntity e, int scale, float yOffset, float mx, float my) {
-        float cx = BOX_X + BOX_W / 2f, cy = BOX_Y + BOX_H / 2f;
+    private static void follow(GuiGraphics g, LivingEntity e, int scale, float yOffset, float mx, float my, float tx, float ty) {
+        float cx = BOX_X + tx + BOX_W / 2f, cy = BOX_Y + ty + BOX_H / 2f;
         float xAngle = (float) Math.atan((cx - mx) / 40f);
         float yAngle = (float) Math.atan((cy - my) / 40f);
         org.joml.Quaternionf rotation = new org.joml.Quaternionf().rotateZ((float) Math.PI);
@@ -102,8 +106,8 @@ public final class EntityPreview {
 
     //#if 26.4
     /** 26.4 dropped InventoryScreen's helper; this is its body from 26.3, with the same maths. */
-    private static void extract(GuiGraphicsExtractor g, LivingEntity e, int scale, float yOffset, float mx, float my) {
-        float cx = BOX_X + BOX_W / 2f, cy = BOX_Y + BOX_H / 2f;
+    private static void extract(GuiGraphicsExtractor g, LivingEntity e, int scale, float yOffset, float mx, float my, float tx, float ty) {
+        float cx = BOX_X + tx + BOX_W / 2f, cy = BOX_Y + ty + BOX_H / 2f;
         float xAngle = (float) Math.atan((cx - mx) / 40f);
         float yAngle = (float) Math.atan((cy - my) / 40f);
         Quaternionf rotation = new Quaternionf().rotateZ((float) Math.PI);
@@ -119,7 +123,7 @@ public final class EntityPreview {
         state.shadowPieces.clear();
         state.outlineColor = 0;
         g.entity(state, scale, new Vector3f(0f, e.getBbHeight() / 2f + yOffset, 0f), rotation, camera,
-                BOX_X, BOX_Y, BOX_X + BOX_W, BOX_Y + BOX_H);
+                Math.round(BOX_X + tx), Math.round(BOX_Y + ty), Math.round(BOX_X + tx + BOX_W), Math.round(BOX_Y + ty + BOX_H));
         e.yBodyRot = bodyRot;
         e.setYRot(yRot);
         e.setXRot(xRot);
