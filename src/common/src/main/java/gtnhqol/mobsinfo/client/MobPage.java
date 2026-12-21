@@ -129,7 +129,7 @@ public final class MobPage {
                 String s = I18n.get("mobsinfo.mobhandler.spawns_not_in", possible - n);
                 List<String> w = wrap(ChatFormatting.UNDERLINE + s, WIDTH - x);
                 for (int i = 0; i < w.size(); i++) {
-                    t.lines.add(new Line((i > 0 ? " " : "") + w.get(i), x, y + ys + ys * i, COLOR_DEFAULT));
+                    t.lines.add(new Line((i > 0 ? " " + ChatFormatting.UNDERLINE : "") + w.get(i), x, y + ys + ys * i, COLOR_DEFAULT));
                 }
                 y += ys * w.size();
                 t.spawnRect = new int[] {x, y - ys, WIDTH - x, 18};

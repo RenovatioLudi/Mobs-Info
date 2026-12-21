@@ -65,11 +65,11 @@
   "gui.mobsinfo.villager_trades": "Villager Trades",
   "mobsinfo.mobhandler.chance_low": "Chance: <0.01%",
   "mobsinfo.note.unknown": "Depends on a condition that could not be worked out: %s",
-  "mobsinfo.note.minecraft:entity_properties": "Depends on the state of the mob",
-  "mobsinfo.note.minecraft:match_tool": "Depends on the weapon used",
-  "mobsinfo.note.minecraft:damage_source_properties": "Depends on how the mob was killed",
-  "mobsinfo.note.minecraft:location_check": "Depends on where the mob was killed",
-  "mobsinfo.note.minecraft:weather_check": "Depends on the weather",
-  "mobsinfo.note.minecraft:entity_scores": "Depends on a scoreboard value",
+  "mobsinfo.note.entity_properties": "Depends on the state of the mob",
+  "mobsinfo.note.match_tool": "Depends on the weapon used",
+  "mobsinfo.note.damage_source_properties": "Depends on how the mob was killed",
+  "mobsinfo.note.location_check": "Depends on where the mob was killed",
+  "mobsinfo.note.weather_check": "Depends on the weather",
+  "mobsinfo.note.entity_scores": "Depends on a scoreboard value",
   "key.category.mobsinfo.main": "Mobs Info"
 }

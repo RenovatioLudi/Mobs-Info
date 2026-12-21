@@ -147,7 +147,7 @@ public final class ServerState {
             ctx.getSource().sendFailure(Component.translatable("mobsinfo.commandhandler.generic_help"));
             return 0;
         });
-        root.then(Commands.literal("help").executes(ctx -> {
+        root.then(Commands.literal("help").requires(ServerState::owner).executes(ctx -> {
             ctx.getSource().sendSuccess(() -> Component.translatable("mobsinfo.command.help.possible_commands"), false);
             for (String usage : new String[] {"help", "config reload",
                     "hidden <player> <unlock/lock/reset/unlockall> [mob name]"}) {
@@ -155,7 +155,7 @@ public final class ServerState {
             }
             return 1;
         }));
-        root.then(Commands.literal("config").then(Commands.literal("reload").executes(ctx -> {
+        root.then(Commands.literal("config").requires(ServerState::owner).then(Commands.literal("reload").executes(ctx -> {
             reload();
             ctx.getSource().sendSuccess(
                     () -> Component.translatable("mobsinfo.command.config.success").withStyle(ChatFormatting.GREEN), false);
@@ -202,6 +202,14 @@ public final class ServerState {
         //#endif
         LiteralCommandNode<CommandSourceStack> node = dispatcher.register(root);
         dispatcher.register(Commands.literal("mi").executes(root.getCommand()).redirect(node));
+    }
+
+    private static boolean owner(CommandSourceStack src) {
+        //#if >=26.1.2
+        return src.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_OWNER);
+        //#else
+        return src.hasPermission(4);
+        //#endif
     }
 
     private static RequiredArgumentBuilder<CommandSourceStack, String> mobArgument() {

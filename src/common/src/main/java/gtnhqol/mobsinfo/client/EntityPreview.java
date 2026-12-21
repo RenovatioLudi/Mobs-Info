@@ -53,8 +53,7 @@ public final class EntityPreview {
         float yOffset = 20f / s - e.getBbHeight() / 2f;
         float[] o = origin(g);
         Gfx.scissor(g, (int) o[0] + BOX_X, (int) o[1] + BOX_Y, (int) o[0] + BOX_X + BOX_W, (int) o[1] + BOX_Y + BOX_H);
-        InventoryScreen.renderEntityInInventoryFollowsMouse(
-                g, BOX_X, BOX_Y, BOX_X + BOX_W, BOX_Y + BOX_H, s, yOffset, (float) relMX, (float) relMY + 9f, e);
+        follow(g, e, s, yOffset, (float) relMX, (float) relMY + 9f);
         Gfx.endScissor(g);
     }
     //#else
@@ -65,6 +64,31 @@ public final class EntityPreview {
         InventoryScreen.renderEntityInInventoryFollowsMouse(
                 g, ANCHOR_X, FEET_Y, s, (float) (ANCHOR_X - relMX), (float) (25 - relMY), e);
         Gfx.endScissor(g);
+    }
+    //#endif
+
+    //#if 1.21.1
+    /** Vanilla's helper scissors its own box in raw coordinates, which misses the page; this is its body without that. */
+    private static void follow(GuiGraphics g, LivingEntity e, int scale, float yOffset, float mx, float my) {
+        float cx = BOX_X + BOX_W / 2f, cy = BOX_Y + BOX_H / 2f;
+        float xAngle = (float) Math.atan((cx - mx) / 40f);
+        float yAngle = (float) Math.atan((cy - my) / 40f);
+        org.joml.Quaternionf rotation = new org.joml.Quaternionf().rotateZ((float) Math.PI);
+        org.joml.Quaternionf camera = new org.joml.Quaternionf().rotateX(yAngle * 20f * ((float) Math.PI / 180f));
+        rotation.mul(camera);
+        float bodyRot = e.yBodyRot, yRot = e.getYRot(), xRot = e.getXRot(), headO = e.yHeadRotO, head = e.yHeadRot;
+        e.yBodyRot = 180f + xAngle * 20f;
+        e.setYRot(180f + xAngle * 40f);
+        e.setXRot(-yAngle * 20f);
+        e.yHeadRot = e.getYRot();
+        e.yHeadRotO = e.getYRot();
+        InventoryScreen.renderEntityInInventory(g, cx, cy, scale,
+                new org.joml.Vector3f(0f, e.getBbHeight() / 2f + yOffset, 0f), rotation, camera, e);
+        e.yBodyRot = bodyRot;
+        e.setYRot(yRot);
+        e.setXRot(xRot);
+        e.yHeadRotO = headO;
+        e.yHeadRot = head;
     }
     //#endif
 
