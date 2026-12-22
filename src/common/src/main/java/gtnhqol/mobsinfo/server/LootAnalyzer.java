@@ -30,6 +30,8 @@ public final class LootAnalyzer {
 
     public static final class Item {
         public final String id;
+        /** The potion the stack holds, or empty. */
+        public final String potion;
         /** Average count per kill: player kill, Looting 0. */
         public double base;
         /** The chance the item drops at all per kill (the count left out): what a fishing catch share needs. */
@@ -45,8 +47,10 @@ public final class LootAnalyzer {
         public float damageMin = -1, damageMax = -1;
         public final Set<String> notes = new LinkedHashSet<>();
 
-        Item(String id) {
-            this.id = id;
+        Item(String key) {
+            int hash = key.indexOf('#');
+            this.id = hash < 0 ? key : key.substring(0, hash);
+            this.potion = hash < 0 ? "" : key.substring(hash + 1);
         }
     }
 
@@ -79,6 +83,7 @@ public final class LootAnalyzer {
         /** Only for a kill by one particular creature (a frog's froglight). */
         boolean special;
         double count = 1;
+        String potion;
         int enchant = -1;
         boolean damage;
         float damageMin = -1, damageMax = -1;
@@ -153,7 +158,7 @@ public final class LootAnalyzer {
             if (l.sub != null) {
                 evalTable(l.sub, ctx, k, out, depth + 1);
             } else if (l.count > 0) {
-                Acc a = out.computeIfAbsent(l.item, x -> new Acc());
+                Acc a = out.computeIfAbsent(l.potion == null ? l.item : l.item + "#" + l.potion, x -> new Acc());
                 a.expected += k * l.count;
                 a.prob += k;
                 if (l.enchant >= 0) a.enchant = l.enchant;
@@ -271,6 +276,12 @@ public final class LootAnalyzer {
                     }
                     case "enchant_with_levels" -> leaf.enchant = (int) Math.max(1, mean(f.get("levels"), 20));
                     case "enchant_randomly" -> leaf.enchant = 20;
+                    case "set_potion" -> leaf.potion = fullId(string(f, "id", ""));
+                    case "set_nbt" -> {
+                        // 1.20.1 names a potion in the tag: {Potion:"minecraft:slowness"}
+                        var m = java.util.regex.Pattern.compile("Potion:\\s*\"([^\"]+)\"").matcher(string(f, "tag", ""));
+                        if (m.find()) leaf.potion = fullId(m.group(1));
+                    }
                     case "set_damage" -> {
                         leaf.damage = true;
                         JsonElement d = f.get("damage");

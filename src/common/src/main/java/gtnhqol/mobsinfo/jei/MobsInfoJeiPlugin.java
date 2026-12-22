@@ -87,7 +87,7 @@ public final class MobsInfoJeiPlugin implements IModPlugin {
 
     private static void refresh() {
         if (runtime == null) return;
-        // the killed list changes nothing unless hidden mode locks pages, and NEI Rewrite cannot take pages back
+        // the killed list changes nothing unless hidden mode locks pages, and older NEI Rewrite builds cannot take pages back
         if (lastSync == ClientState.sync && !ClientState.sync.hidden) return;
         IRecipeManager manager = runtime.getRecipeManager();
         if (!mobs.isEmpty()) manager.hideRecipes(MobCategory.TYPE, mobs);

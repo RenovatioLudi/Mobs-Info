@@ -114,6 +114,7 @@ public final class FishingCategory implements IRecipeCategory<FishingPage> {
                         for (String note : c.fish().notes) tooltip.add(Component.literal(gtnhqol.mobsinfo.client.MobPage.note(note)));
                     });
         }
+        if (page.cells.stream().anyMatch(c -> c.fish().enchant >= 0 && c.stack().is(Items.BOOK))) Lookups.enchantedBooks(builder);
     }
 
     @Override
