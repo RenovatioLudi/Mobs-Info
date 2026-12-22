@@ -23,6 +23,8 @@ public final class ClientState {
     public static Runnable open = () -> {};
     /** Opens every Mob Info page (the sword icon). */
     public static Runnable openMobs = () -> {};
+    /** Opens every Villager Trades page (the same icon on those pages). */
+    public static Runnable openVillagers = () -> {};
 
     private ClientState() {}
 
@@ -59,7 +61,10 @@ public final class ClientState {
     /** Every place any mob spawns in: the "all known infos" of GTNH's SpawnInfo. */
     public static Set<String> allPlaces() {
         Set<String> all = new LinkedHashSet<>();
-        for (SyncData.Mob m : sync.mobs) all.addAll(m.spawns);
+        for (SyncData.Mob m : sync.mobs) {
+            // GTNH does not count events as places (SpawnInfo)
+            for (String s : m.spawns) if (!s.startsWith("e:")) all.add(s);
+        }
         return all;
     }
 

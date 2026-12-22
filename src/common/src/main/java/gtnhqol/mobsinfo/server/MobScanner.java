@@ -92,6 +92,7 @@ public final class MobScanner {
             m.boss = mob instanceof WitherBoss || mob instanceof EnderDragon || isBossTagged(type);
             JsonObject table = lootTableOf(server, type);
             if (table != null) addDrops(m, analyzer.analyze(table));
+            addCodeDrops(m);
             addSizeRule(m);
             MobEquipment.add(m, mob);
             if (m.drops.isEmpty() && !MobsInfoConfig.INCLUDE_EMPTY_MOBS) continue;
@@ -157,6 +158,14 @@ public final class MobScanner {
         m.drops.addAll(drops);
     }
 
+    /** The wither drops its star from code, not from its loot table (WitherBoss.dropCustomDeathLoot). */
+    private static void addCodeDrops(SyncData.Mob m) {
+        if (!m.id.equals("minecraft:wither")) return;
+        SyncData.Drop d = new SyncData.Drop();
+        d.item = "minecraft:nether_star";
+        m.drops.add(0, d);
+    }
+
     /** GTNH's extras/Minecraft: the slime ball and magma cream say which size drops them. */
     private static void addSizeRule(SyncData.Mob m) {
         String key, item;
@@ -214,7 +223,9 @@ public final class MobScanner {
                     //#else
                     EntityType<?> t = entry.type;
                     //#endif
-                    if (t == type) places.add("s:" + title(structures.getKey(structure).getPath()));
+                    String path = structures.getKey(structure).getPath();
+                    // GTNH calls the one vanilla fortress by its full name
+                    if (t == type) places.add("s:" + (path.equals("fortress") ? "Nether Fortress" : title(path)));
                 }
             }
         }
