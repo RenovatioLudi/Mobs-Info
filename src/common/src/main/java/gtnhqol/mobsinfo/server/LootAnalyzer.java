@@ -373,7 +373,9 @@ public final class LootAnalyzer {
         if (p == null || !p.isJsonObject()) return false;
         JsonElement source = p.getAsJsonObject().get("source_entity");
         if (source == null || !source.isJsonObject()) return false;
-        String type = bare(string(source.getAsJsonObject(), "type", ""));
+        JsonObject entity = source.getAsJsonObject();
+        // 26.2 renamed the field
+        String type = bare(string(entity, "minecraft:entity_type", string(entity, "type", "")));
         return !type.isEmpty() && !type.equals("player");
     }
 
