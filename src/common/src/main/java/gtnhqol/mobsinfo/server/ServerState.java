@@ -243,12 +243,24 @@ public final class ServerState {
     }
 
     private static RequiredArgumentBuilder<CommandSourceStack, String> mobArgument() {
-        return Commands.argument("mob", greedy())
-                .suggests((ctx, builder) -> {
-                    String typed = builder.getRemainingLowerCase();
-                    for (var m : data.mobs) if (m.id.toLowerCase().contains(typed)) builder.suggest(m.id);
-                    return builder.buildFuture();
-                });
+        return Commands.argument("mob", greedy()).suggests(mobIds());
+    }
+
+    private static com.mojang.brigadier.suggestion.SuggestionProvider<CommandSourceStack> mobIds() {
+        //#if >=26.4
+        // 26.4 loads no world with a plain suggestion provider either
+        net.minecraft.commands.suggestions.ServerOnlyCustomSuggestion ids = (server, ctx, builder) -> suggestIds(builder);
+        return ids.toBrigadier();
+        //#else
+        return (ctx, builder) -> suggestIds(builder);
+        //#endif
+    }
+
+    private static java.util.concurrent.CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> suggestIds(
+            com.mojang.brigadier.suggestion.SuggestionsBuilder builder) {
+        String typed = builder.getRemainingLowerCase();
+        for (var m : data.mobs) if (m.id.toLowerCase().contains(typed)) builder.suggest(m.id);
+        return builder.buildFuture();
     }
 
     private static int done(CommandSourceStack source, ServerPlayer player) {
