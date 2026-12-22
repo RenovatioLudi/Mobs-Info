@@ -156,10 +156,12 @@ public final class ServerState {
         }));
         root.then(Commands.literal("help").executes(ctx -> {
             ctx.getSource().sendSuccess(() -> Component.translatable("mobsinfo.command.help.possible_commands"), false);
-            for (String usage : new String[] {"help", "config reload",
-                    "hidden <player> <unlock/lock/reset/unlockall> [mob name]"}) {
-                ctx.getSource().sendSuccess(() -> Component.literal("/mobsinfo " + usage), false);
-            }
+            ctx.getSource().sendSuccess(() -> Component.literal("/mobsinfo help ").append(Component.translatable("mobsinfo.command.help.usage")),
+                    false);
+            ctx.getSource().sendSuccess(() -> Component.literal("/mobsinfo hidden ").append(Component.translatable("mobsinfo.command.hidden.usage")),
+                    false);
+            ctx.getSource().sendSuccess(() -> Component.literal("/mobsinfo config ").append(Component.translatable("mobsinfo.command.config.usage")),
+                    false);
             return 1;
         }));
         root.then(Commands.literal("config").requires(owner()).executes(ctx -> invalidOption(ctx.getSource()))

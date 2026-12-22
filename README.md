@@ -19,8 +19,7 @@ Hidden mode (`HiddenMode=true` in `config/mobsinfo.properties`) locks a mob's pa
 - Drops come from the loot tables, split into Normal and Rare at 5 %. Drops that another mod adds in code are found
   by running the mob's drop code 10,000 times when the server starts, as GTNH does. A Fabric mod that adds its drop
   somewhere outside the drop code, for example after the death, is not picked up.
-- Equipment drops come from rolling each mob's equipment code 100,000 times. Random enchants, damage and stack sizes
-  change every half second, as in GTNH; hold Shift to stop them.
+- Equipment drops come from rolling each mob's equipment code 100,000 times.
 - JEI gives all pages of a category one height, so every page is as tall as the tallest one in its category.
 - The config is a properties file, and MobOverrides.json, custom drops and the Java API are not ported.
 

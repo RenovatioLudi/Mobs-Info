@@ -101,7 +101,11 @@ public final class MobPage implements Zoom.Target {
             net.minecraft.world.level.Level level = Minecraft.getInstance().level;
             if (level != null) {
                 try {
-                    //#if >=26.1.2
+                    //#if >=26.2
+                    // ignoring the spawn checks: on Peaceful they refuse every hostile mob
+                    var e = type.create(level, new net.minecraft.world.entity.EntitySpawnRequest(
+                            net.minecraft.world.entity.EntitySpawnReason.LOAD, true));
+                    //#elif >=26.1.2
                     var e = type.create(level, net.minecraft.world.entity.EntitySpawnReason.LOAD);
                     //#else
                     var e = type.create(level);
