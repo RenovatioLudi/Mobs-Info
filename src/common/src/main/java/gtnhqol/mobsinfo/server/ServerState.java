@@ -162,7 +162,7 @@ public final class ServerState {
             }
             return 1;
         }));
-        root.then(Commands.literal("config").requires(ServerState::owner).executes(ctx -> invalidOption(ctx.getSource()))
+        root.then(Commands.literal("config").requires(owner()).executes(ctx -> invalidOption(ctx.getSource()))
                 .then(Commands.argument("option", greedy())
                         .executes(ctx -> invalidOption(ctx.getSource())))
                 .then(Commands.literal("reload").executes(ctx -> {
@@ -205,15 +205,8 @@ public final class ServerState {
             }
             return done(ctx.getSource(), p);
         })));
-        //#if >=26.1.2
-        root.then(Commands.literal("hidden")
-                .requires(src -> src.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_OWNER))
-                .executes(ctx -> hiddenUsage(ctx.getSource()))
-                .then(player));
-        //#else
-        root.then(Commands.literal("hidden").requires(src -> src.hasPermission(4))
+        root.then(Commands.literal("hidden").requires(owner())
                 .executes(ctx -> hiddenUsage(ctx.getSource())).then(player));
-        //#endif
         LiteralCommandNode<CommandSourceStack> node = dispatcher.register(root);
         dispatcher.register(Commands.literal("mi").executes(root.getCommand()).redirect(node));
     }
@@ -238,11 +231,14 @@ public final class ServerState {
         return 0;
     }
 
-    private static boolean owner(CommandSourceStack src) {
+    /** Who may change settings and other players' lists: the server owner (operator level 4). */
+    private static java.util.function.Predicate<CommandSourceStack> owner() {
         //#if >=26.1.2
-        return src.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_OWNER);
+        // 26.4 loads no world with a plain predicate here
+        return Commands.hasPermission(new net.minecraft.server.permissions.PermissionCheck.Require(
+                net.minecraft.server.permissions.Permissions.COMMANDS_OWNER));
         //#else
-        return src.hasPermission(4);
+        return src -> src.hasPermission(4);
         //#endif
     }
 
