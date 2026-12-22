@@ -208,10 +208,12 @@ public final class MobScanner {
             //#endif
             for (MobCategory category : MobCategory.values()) {
                 //#if >=26.3
-                for (var entry : settings.getMobsInCategory(category).unwrap()) {
+                var list = settings.getMobsInCategory(category); // null when the biome has none of the category
+                if (list == null) continue;
                 //#else
-                for (var entry : settings.getMobs(category).unwrap()) {
+                var list = settings.getMobs(category);
                 //#endif
+                for (var entry : list.unwrap()) {
                     //#if >=26.1.2
                     EntityType<?> t = entry.value().type();
                     //#else
