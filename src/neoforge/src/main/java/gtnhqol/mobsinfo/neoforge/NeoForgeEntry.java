@@ -63,6 +63,7 @@ public final class NeoForgeEntry {
         modBus.addListener(NeoForgeEntry::registerPayloads);
 
         NeoForge.EVENT_BUS.addListener((ServerStartedEvent e) -> ServerState.onServerStarted(e.getServer()));
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Post e) -> ServerState.onTick());
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> ServerState.onServerStopped());
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
             if (e.getEntity() instanceof ServerPlayer p) ServerState.onLogin(p);

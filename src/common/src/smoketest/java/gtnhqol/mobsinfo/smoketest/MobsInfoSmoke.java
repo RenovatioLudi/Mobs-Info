@@ -142,6 +142,10 @@ public final class MobsInfoSmoke {
                 waitTicks = 30;
                 report("hidden " + one.size());
             }
+            case "waitscan" -> { // waitscan: until the server's spread-out scan is done and has reached the client
+                if (gtnhqol.mobsinfo.server.ServerState.scanning()) queue.addFirst(line);
+                waitTicks = 20;
+            }
             case "tab2" -> { // NEI's second category tab: 47 gui px left of the middle, at every GUI scale
                 moveMouse(mc, mc.getWindow().getGuiScaledWidth() / 2 - 47, 32);
                 SmokeVersion.click(mc);

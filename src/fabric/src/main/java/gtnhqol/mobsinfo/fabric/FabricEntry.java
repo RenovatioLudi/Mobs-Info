@@ -55,6 +55,7 @@ public final class FabricEntry implements ModInitializer {
         //#endif
 
         ServerLifecycleEvents.SERVER_STARTED.register(ServerState::onServerStarted);
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> ServerState.onTick());
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> ServerState.onServerStopped());
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> ServerState.onLogin(handler.getPlayer()));
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
