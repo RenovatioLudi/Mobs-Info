@@ -108,7 +108,7 @@ public final class MobPage implements Zoom.Target {
                     //#endif
                     if (e instanceof LivingEntity le) {
                         Stacks.size(le);
-                        entity = le;
+                        entity = EntityPreview.ready(le);
                     }
                 } catch (RuntimeException | LinkageError ex) {
                     entity = null;

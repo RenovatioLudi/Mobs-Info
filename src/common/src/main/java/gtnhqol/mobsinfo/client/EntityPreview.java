@@ -24,6 +24,14 @@ public final class EntityPreview {
 
     private EntityPreview() {}
 
+    private static int previewId = -1000;
+
+    /** 26.2 and newer draw nothing for a model whose entity has no ID, and these are never added to a world. */
+    public static <E extends LivingEntity> E ready(E e) {
+        e.setId(previewId--);
+        return e;
+    }
+
     /** The GUI scale of the model: GTNH measures the rendered bounds, this uses the entity's box. */
     public static int scale(LivingEntity e, float zoom) {
         float h = Math.max(e.getBbHeight(), 0.1f), w = Math.max(e.getBbWidth(), 0.1f);
@@ -35,21 +43,27 @@ public final class EntityPreview {
         int s = scale(e, zoom);
         float yOffset = 20f / s - e.getBbHeight() / 2f;
         Gfx.scissor(g, BOX_X, BOX_Y, BOX_X + BOX_W, BOX_Y + BOX_H);
-        // the entity is drawn in screen space (it ignores the pose), so the box and the mouse move by the pose's offset
-        float tx = g.pose().m20(), ty = g.pose().m21();
-        extract(g, e, s, yOffset, (float) relMX + tx, (float) relMY + 9f + ty, tx, ty);
-        Gfx.endScissor(g);
+        try {
+            // the entity is drawn in screen space (it ignores the pose), so the box and the mouse move by the pose's offset
+            float tx = g.pose().m20(), ty = g.pose().m21();
+            extract(g, e, s, yOffset, (float) relMX + tx, (float) relMY + 9f + ty, tx, ty);
+        } finally {
+            Gfx.endScissor(g); // or a model that throws leaves the page clipped away
+        }
     }
     //#elif >=26.1.2
     public static void draw(GuiGraphicsExtractor g, LivingEntity e, float zoom, double relMX, double relMY) {
         int s = scale(e, zoom);
         float yOffset = 20f / s - e.getBbHeight() / 2f;
         Gfx.scissor(g, BOX_X, BOX_Y, BOX_X + BOX_W, BOX_Y + BOX_H);
-        // the entity is drawn in screen space (it ignores the pose), so the box and the mouse move by the pose's offset
-        int tx = Math.round(g.pose().m20()), ty = Math.round(g.pose().m21());
-        InventoryScreen.extractEntityInInventoryFollowsMouse(g, BOX_X + tx, BOX_Y + ty, BOX_X + BOX_W + tx, BOX_Y + BOX_H + ty,
-                s, yOffset, (float) relMX + tx, (float) relMY + 9f + ty, e);
-        Gfx.endScissor(g);
+        try {
+            // the entity is drawn in screen space (it ignores the pose), so the box and the mouse move by the pose's offset
+            int tx = Math.round(g.pose().m20()), ty = Math.round(g.pose().m21());
+            InventoryScreen.extractEntityInInventoryFollowsMouse(g, BOX_X + tx, BOX_Y + ty, BOX_X + BOX_W + tx, BOX_Y + BOX_H + ty,
+                    s, yOffset, (float) relMX + tx, (float) relMY + 9f + ty, e);
+        } finally {
+            Gfx.endScissor(g); // or a model that throws leaves the page clipped away
+        }
     }
     //#elif 1.21.1
     public static void draw(GuiGraphics g, LivingEntity e, float zoom, double relMX, double relMY) {
@@ -57,17 +71,23 @@ public final class EntityPreview {
         float yOffset = 20f / s - e.getBbHeight() / 2f;
         float[] o = origin(g);
         Gfx.scissor(g, (int) o[0] + BOX_X, (int) o[1] + BOX_Y, (int) o[0] + BOX_X + BOX_W, (int) o[1] + BOX_Y + BOX_H);
-        follow(g, e, s, yOffset, (float) relMX, (float) relMY + 9f);
-        Gfx.endScissor(g);
+        try {
+            follow(g, e, s, yOffset, (float) relMX, (float) relMY + 9f);
+        } finally {
+            Gfx.endScissor(g); // or a model that throws leaves the page clipped away
+        }
     }
     //#else
     public static void draw(GuiGraphics g, LivingEntity e, float zoom, double relMX, double relMY) {
         int s = scale(e, zoom);
         float[] o = origin(g);
         Gfx.scissor(g, (int) o[0] + BOX_X, (int) o[1] + BOX_Y, (int) o[0] + BOX_X + BOX_W, (int) o[1] + BOX_Y + BOX_H);
-        InventoryScreen.renderEntityInInventoryFollowsMouse(
-                g, ANCHOR_X, FEET_Y, s, (float) (ANCHOR_X - relMX), (float) (25 - relMY), e);
-        Gfx.endScissor(g);
+        try {
+            InventoryScreen.renderEntityInInventoryFollowsMouse(
+                    g, ANCHOR_X, FEET_Y, s, (float) (ANCHOR_X - relMX), (float) (25 - relMY), e);
+        } finally {
+            Gfx.endScissor(g); // or a model that throws leaves the page clipped away
+        }
     }
     //#endif
 
