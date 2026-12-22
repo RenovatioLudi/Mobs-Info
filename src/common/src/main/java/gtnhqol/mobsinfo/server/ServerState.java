@@ -43,6 +43,9 @@ public final class ServerState {
     private static MinecraftServer server;
     private static SyncData data = new SyncData();
     private static byte[] dataBytes = new byte[0];
+    private static MobScanner.Scan pending;
+    /** How much of each tick the scan may use: half of the 50 ms a tick has. */
+    private static final long SCAN_BUDGET = 25_000_000L;
     private static final Map<UUID, Set<String>> KILLED = new HashMap<>();
 
     private ServerState() {}
@@ -65,6 +68,7 @@ public final class ServerState {
 
     public static void onServerStopped() {
         server = null;
+        pending = null;
         KILLED.clear();
         data = new SyncData();
         dataBytes = new byte[0];
@@ -75,18 +79,53 @@ public final class ServerState {
         if (server == null) return;
         MobsInfoConfig.load(MobsInfo.configDir);
         rescan();
+    }
+
+    /** Starts a new scan; the ticks that follow carry it out, and the old data stays until it is done. */
+    private static void rescan() {
+        try {
+            pending = new MobScanner.Scan(server);
+        } catch (RuntimeException e) {
+            failed(e);
+        }
+    }
+
+    /** Called at the end of every server tick. */
+    public static void onTick() {
+        advance(SCAN_BUDGET);
+    }
+
+    /** Whether a scan is still running. */
+    public static boolean scanning() {
+        return pending != null;
+    }
+
+    private static void advance(long budget) {
+        if (pending == null) return;
+        SyncData result;
+        try {
+            result = pending.run(budget);
+            if (result == null) return;
+            dataBytes = result.toBytes();
+            data = result;
+        } catch (IOException | RuntimeException e) {
+            failed(e);
+        }
+        pending = null;
         for (ServerPlayer p : server.getPlayerList().getPlayers()) sendAll(p);
     }
 
-    private static void rescan() {
-        try {
-            data = MobScanner.scan(server);
-            dataBytes = data.toBytes();
-        } catch (IOException | RuntimeException e) {
-            MobsInfo.LOGGER.error("Mobs Info could not build its data", e);
-            data = new SyncData();
-            dataBytes = new byte[0];
-        }
+    private static void failed(Exception e) {
+        MobsInfo.LOGGER.error("Mobs Info could not build its data", e);
+        pending = null;
+        data = new SyncData();
+        dataBytes = new byte[0];
+    }
+
+    /** The data, with a running scan finished first: for the kills and commands that need the whole mob list. */
+    private static SyncData complete() {
+        advance(Long.MAX_VALUE);
+        return data;
     }
 
     public static void onLogin(ServerPlayer player) {
@@ -111,7 +150,7 @@ public final class ServerState {
     public static void onKill(ServerPlayer player, LivingEntity victim) {
         if (player.getClass() != ServerPlayer.class || victim instanceof Player) return;
         String id = String.valueOf(BuiltInRegistries.ENTITY_TYPE.getKey(victim.getType()));
-        if (data.mobs.stream().noneMatch(m -> m.id.equals(id))) return;
+        if (complete().mobs.stream().noneMatch(m -> m.id.equals(id))) return;
         Set<String> set = KILLED.computeIfAbsent(player.getUUID(), u -> new LinkedHashSet<>());
         if (!set.add(id)) return;
         save();
@@ -185,13 +224,13 @@ public final class ServerState {
         player.then(Commands.literal("unlockall").executes(ctx -> {
             ServerPlayer p = EntityArgument.getPlayer(ctx, "player");
             Set<String> set = KILLED.computeIfAbsent(p.getUUID(), u -> new LinkedHashSet<>());
-            data.mobs.forEach(m -> set.add(m.id));
+            complete().mobs.forEach(m -> set.add(m.id));
             return done(ctx.getSource(), p);
         }));
         player.then(Commands.literal("unlock").executes(ctx -> hiddenUsage(ctx.getSource())).then(mobArgument().executes(ctx -> {
             ServerPlayer p = EntityArgument.getPlayer(ctx, "player");
             String mob = StringArgumentType.getString(ctx, "mob");
-            if (data.mobs.stream().noneMatch(m -> m.id.equals(mob))) {
+            if (complete().mobs.stream().noneMatch(m -> m.id.equals(mob))) {
                 ctx.getSource().sendFailure(Component.translatable("mobsinfo.command.hidden.invalid_mob"));
                 return 0;
             }

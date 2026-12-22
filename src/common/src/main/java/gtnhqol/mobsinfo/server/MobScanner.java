@@ -8,7 +8,9 @@ import gtnhqol.mobsinfo.data.Stacks;
 import gtnhqol.mobsinfo.data.SyncData;
 import java.io.Reader;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
@@ -43,70 +45,101 @@ public final class MobScanner {
 
     private MobScanner() {}
 
-    public static SyncData scan(MinecraftServer server) {
-        long start = System.currentTimeMillis();
-        SyncData data = new SyncData();
-        data.mobEnabled = MobsInfoConfig.MOB_HANDLER_ENABLED;
-        data.villagerEnabled = MobsInfoConfig.VILLAGER_ENABLED;
-        data.fishingEnabled = MobsInfoConfig.FISHING_ENABLED;
-        data.hidden = MobsInfoConfig.HIDDEN_MODE;
-        LootAnalyzer analyzer = new LootAnalyzer(new LootAnalyzer.Resolver() {
-            @Override
-            public JsonObject table(String id) {
-                return readTable(server, id);
-            }
+    /**
+     * The whole scan, cut into steps of one mob each so that a server can spread it over its ticks instead of holding
+     * up the world's start. The steps run in the same order either way, so the result is the same.
+     */
+    public static final class Scan {
 
-            @Override
-            public List<String> tag(String id) {
-                return itemTag(id);
+        private final MinecraftServer server;
+        private final SyncData data = new SyncData();
+        private final LootAnalyzer analyzer;
+        private final Registry<Biome> biomes;
+        private final Registry<net.minecraft.world.level.levelgen.structure.Structure> structures;
+        private final Iterator<EntityType<?>> types;
+        private long work;
+        private int steps;
+        private boolean done;
+
+        public Scan(MinecraftServer server) {
+            this.server = server;
+            data.mobEnabled = MobsInfoConfig.MOB_HANDLER_ENABLED;
+            data.villagerEnabled = MobsInfoConfig.VILLAGER_ENABLED;
+            data.fishingEnabled = MobsInfoConfig.FISHING_ENABLED;
+            data.hidden = MobsInfoConfig.HIDDEN_MODE;
+            analyzer = new LootAnalyzer(new LootAnalyzer.Resolver() {
+                @Override
+                public JsonObject table(String id) {
+                    return readTable(server, id);
+                }
+
+                @Override
+                public List<String> tag(String id) {
+                    return itemTag(id);
+                }
+            });
+            biomes = biomes(server);
+            structures = structures(server);
+            types = data.mobEnabled ? BuiltInRegistries.ENTITY_TYPE.iterator() : Collections.emptyIterator();
+        }
+
+        /** Works for about {@code budget} nanoseconds (at least one step) and returns the data once it is complete. */
+        public SyncData run(long budget) {
+            long start = System.nanoTime();
+            steps++;
+            while (!done) {
+                if (types.hasNext()) {
+                    scanMob(server, data, analyzer, types.next(), biomes, structures);
+                } else {
+                    data.mobs.sort(Comparator.comparing((SyncData.Mob x) -> x.id));
+                    if (data.fishingEnabled) scanFishing(data, analyzer, server);
+                    if (data.villagerEnabled) VillagerScanner.scan(server, data);
+                    done = true;
+                }
+                if (System.nanoTime() - start >= budget) break;
             }
-        });
-        if (data.mobEnabled) scanMobs(server, data, analyzer);
-        if (data.fishingEnabled) scanFishing(data, analyzer, server);
-        if (data.villagerEnabled) VillagerScanner.scan(server, data);
-        MobsInfo.LOGGER.info("Mobs Info: mapped {} mobs, {} fishing items, {} professions in {} ms", data.mobs.size(),
-                data.fishing.size(), data.villagers.size(), System.currentTimeMillis() - start);
-        return data;
+            work += System.nanoTime() - start;
+            if (!done) return null;
+            MobsInfo.LOGGER.info("Mobs Info: mapped {} mobs, {} fishing items, {} professions in {} ms over {} ticks",
+                    data.mobs.size(), data.fishing.size(), data.villagers.size(), work / 1000000, steps);
+            return data;
+        }
     }
 
-    private static void scanMobs(MinecraftServer server, SyncData data, LootAnalyzer analyzer) {
-        Registry<Biome> biomes = biomes(server);
-        var structures = structures(server);
-        for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
-            String id = String.valueOf(BuiltInRegistries.ENTITY_TYPE.getKey(type));
-            if (MobsInfoConfig.MOB_BLACKLIST.contains(id) || !type.canSummon()) continue;
-            Entity entity;
-            try {
-                //#if >=26.2
-                // ignoring the spawn checks: on Peaceful they refuse every hostile mob
-                entity = type.create(server.overworld(),
-                        new net.minecraft.world.entity.EntitySpawnRequest(EntitySpawnReason.LOAD, true));
-                //#elif >=26.1.2
-                entity = type.create(server.overworld(), EntitySpawnReason.LOAD);
-                //#else
-                entity = type.create(server.overworld());
-                //#endif
-            } catch (RuntimeException | LinkageError e) {
-                continue;
-            }
-            if (!(entity instanceof Mob mob)) continue;
-            Stacks.size(mob);
-            SyncData.Mob m = new SyncData.Mob();
-            m.id = id;
-            m.maxHealth = mob.getMaxHealth();
-            m.peaceful = !(mob instanceof Enemy);
-            m.boss = mob instanceof WitherBoss || mob instanceof EnderDragon || isBossTagged(type);
-            JsonObject table = lootTableOf(server, type, mob);
-            if (table != null) addDrops(m, analyzer.analyze(table));
-            CodeDrops.add(m, mob, server.overworld());
-            addSizeRule(m);
-            MobEquipment.add(m, mob);
-            if (m.drops.isEmpty() && !MobsInfoConfig.INCLUDE_EMPTY_MOBS) continue;
-            addSpawns(m, type, biomes, structures);
-            data.mobs.add(m);
-            if (MobsInfoConfig.LOGGING_LEVEL > 0) MobsInfo.LOGGER.info("Mapped {}", id);
+    private static void scanMob(MinecraftServer server, SyncData data, LootAnalyzer analyzer, EntityType<?> type,
+            Registry<Biome> biomes, Registry<net.minecraft.world.level.levelgen.structure.Structure> structures) {
+        String id = String.valueOf(BuiltInRegistries.ENTITY_TYPE.getKey(type));
+        if (MobsInfoConfig.MOB_BLACKLIST.contains(id) || !type.canSummon()) return;
+        Entity entity;
+        try {
+            //#if >=26.2
+            // ignoring the spawn checks: on Peaceful they refuse every hostile mob
+            entity = type.create(server.overworld(),
+                    new net.minecraft.world.entity.EntitySpawnRequest(EntitySpawnReason.LOAD, true));
+            //#elif >=26.1.2
+            entity = type.create(server.overworld(), EntitySpawnReason.LOAD);
+            //#else
+            entity = type.create(server.overworld());
+            //#endif
+        } catch (RuntimeException | LinkageError e) {
+            return;
         }
-        data.mobs.sort(Comparator.comparing((SyncData.Mob x) -> x.id));
+        if (!(entity instanceof Mob mob)) return;
+        Stacks.size(mob);
+        SyncData.Mob m = new SyncData.Mob();
+        m.id = id;
+        m.maxHealth = mob.getMaxHealth();
+        m.peaceful = !(mob instanceof Enemy);
+        m.boss = mob instanceof WitherBoss || mob instanceof EnderDragon || isBossTagged(type);
+        JsonObject table = lootTableOf(server, type, mob);
+        if (table != null) addDrops(m, analyzer.analyze(table));
+        CodeDrops.add(m, mob, server.overworld());
+        addSizeRule(m);
+        MobEquipment.add(m, mob);
+        if (m.drops.isEmpty() && !MobsInfoConfig.INCLUDE_EMPTY_MOBS) return;
+        addSpawns(m, type, biomes, structures);
+        data.mobs.add(m);
+        if (MobsInfoConfig.LOGGING_LEVEL > 0) MobsInfo.LOGGER.info("Mapped {}", id);
     }
 
     /** The three fishing categories, each a table of its own (GTNH: FishingHooks.fish, junk, treasure; 85, 10 and 5 %). */

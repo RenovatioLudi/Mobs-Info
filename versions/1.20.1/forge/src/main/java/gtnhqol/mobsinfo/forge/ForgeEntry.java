@@ -61,6 +61,9 @@ public final class ForgeEntry {
 
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener((ServerStartedEvent e) -> ServerState.onServerStarted(e.getServer()));
+        bus.addListener((net.minecraftforge.event.TickEvent.ServerTickEvent e) -> {
+            if (e.phase == net.minecraftforge.event.TickEvent.Phase.END) ServerState.onTick();
+        });
         bus.addListener((ServerStoppedEvent e) -> ServerState.onServerStopped());
         bus.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
             if (e.getEntity() instanceof ServerPlayer p) ServerState.onLogin(p);
