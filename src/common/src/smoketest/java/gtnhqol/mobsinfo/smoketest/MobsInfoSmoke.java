@@ -124,6 +124,12 @@ public final class MobsInfoSmoke {
                 report("gui scale " + w.getGuiScale() + " (" + w.getGuiScaledWidth() + "x" + w.getGuiScaledHeight() + ")");
             }
             case "move" -> moveMouse(mc, Double.parseDouble(a[1]), Double.parseDouble(a[2])); // move <gui x> <gui y>
+            case "tab2" -> { // NEI's second category tab: 47 gui px left of the middle, at every GUI scale
+                moveMouse(mc, mc.getWindow().getGuiScaledWidth() / 2 - 47, 32);
+                SmokeVersion.click(mc);
+                waitTicks = 10;
+                report("second tab");
+            }
             case "click" -> { // click: left click where the mouse is, through the game's mouse handler
                 SmokeVersion.click(mc);
                 waitTicks = 10;
