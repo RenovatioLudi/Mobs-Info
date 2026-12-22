@@ -183,7 +183,7 @@ public final class MobsInfoSmoke {
             case "expect" -> { // expect <probe> <value>
                 String got = probe(a);
                 // the expected value is everything after the probe and its arguments ("drop" takes two)
-                String want = String.join(" ", java.util.Arrays.copyOfRange(a, a[1].equals("drop") ? 4 : a[1].equals("health") || a[1].equals("fishdrop") || a[1].equals("entity") || a[1].equals("spawneruses") || a[1].equals("preview") ? 3 : 2, a.length));
+                String want = String.join(" ", java.util.Arrays.copyOfRange(a, a[1].equals("drop") || a[1].equals("buys") || a[1].equals("note") ? 4 : a[1].equals("health") || a[1].equals("fishdrop") || a[1].equals("entity") || a[1].equals("spawneruses") || a[1].equals("preview") ? 3 : 2, a.length));
                 check(line + " (" + want + ")", got.equals(want), got);
             }
             case "print" -> report("PROBE " + line.substring(6) + " = " + probe(a));
@@ -286,6 +286,26 @@ public final class MobsInfoSmoke {
             case "preview" -> String.valueOf(ClientState.buildMobPages().stream() // preview <mob id>: is it drawable
                     .anyMatch(p -> String.valueOf(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE
                             .getKey(p.type)).equals(a[2]) && p.entity() != null));
+            case "buys" -> String.valueOf(ClientState.sync.villagers.stream() // buys <profession> <item id>
+                    .anyMatch(v -> v.profession.equals(a[2]) && v.trades.stream().anyMatch(t -> t.in1.equals(a[3]))));
+            case "note" -> { // note <mob id> <item id>: the first note line of the first matching drop
+                for (var m : ClientState.sync.mobs) {
+                    if (!m.id.equals(a[2])) continue;
+                    for (var d : m.drops) if (d.item.equals(a[3])) yield d.notes.isEmpty() ? "none" : d.notes.get(0);
+                }
+                yield "none";
+            }
+            case "alldrops" -> { // every mob's drops, a line each, to compare versions
+                StringBuilder sb = new StringBuilder();
+                for (var m : ClientState.sync.mobs) {
+                    var parts = new java.util.TreeSet<String>();
+                    for (var d : m.drops) parts.add(d.item.replace("minecraft:", "") + ":" + d.chance + "x" + d.count
+                            + (d.lootable ? "L" : "") + (d.playerOnly ? "P" : ""));
+                    sb.append("\nDROPS ").append(m.id.replace("minecraft:", "")).append(' ').append(String.join(" ", parts));
+                }
+                for (var f : ClientState.sync.fishing) sb.append("\nDROPS fishing ").append(f.type).append(' ').append(f.item);
+                yield sb.toString();
+            }
             case "fish" -> String.valueOf(ClientState.sync.fishing.size());
             case "screen" -> SmokeVersion.screen(Minecraft.getInstance()) == null ? "none"
                     : SmokeVersion.screen(Minecraft.getInstance()).getClass().getSimpleName();

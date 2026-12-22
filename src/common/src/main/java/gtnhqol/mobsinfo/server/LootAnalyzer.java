@@ -362,6 +362,8 @@ public final class LootAnalyzer {
                 return chances.isEmpty() ? 1 : clamp(chances.get(Math.min(ctx.looting, chances.size() - 1)).getAsDouble());
             }
             default:
+                // a predicate on anyone but the mob itself is about the killer (the creeper's music discs)
+                if (type.equals("entity_properties") && !string(c, "entity", "this").equals("this")) type = "killer";
                 if (ctx.collectNotes) notes.add("mobsinfo.note." + type);
                 return 1;
         }
@@ -399,6 +401,12 @@ public final class LootAnalyzer {
         }
         if (!e.isJsonObject()) return;
         JsonObject o = e.getAsJsonObject();
+        // a tag entry names its tag "items" now, with a leading '#'
+        JsonElement items = o.get("items");
+        if (items != null && items.isJsonPrimitive() && !o.has("name")
+                && string(o, "type", "").endsWith("tag")) {
+            o.addProperty("name", items.getAsString().replaceFirst("^#", ""));
+        }
         JsonElement modifier = o.get("modifier");
         if (modifier != null && (modifier.isJsonObject() || modifier.isJsonArray())) {
             o.remove("modifier");
