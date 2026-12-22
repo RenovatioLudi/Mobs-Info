@@ -71,5 +71,8 @@
   "mobsinfo.note.location_check": "Depends on where the mob was killed",
   "mobsinfo.note.weather_check": "Depends on the weather",
   "mobsinfo.note.entity_scores": "Depends on a scoreboard value",
-  "key.category.mobsinfo.main": "Mobs Info"
+  "key.category.mobsinfo.main": "Mobs Info",
+  "mobsinfo.extras.minecraft_slime": "Drops only when the slime is at the smallest size",
+  "mobsinfo.extras.minecraft_magma_cube": "Drops only when the magma cube is NOT at the smallest size",
+  "mobsinfo.recipes": "Recipes"
 }

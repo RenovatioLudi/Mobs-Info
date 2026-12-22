@@ -15,7 +15,7 @@ public final class FishingPage {
     private static final String[] TITLES = {"fish", "junk", "treasure"};
     private static final double[] SHARE = {0.85, 0.10, 0.05};
 
-    public record Cell(ItemStack stack, int x, int y, double chance) {}
+    public record Cell(ItemStack stack, int x, int y, double chance, SyncData.Fish fish) {}
 
     public record Category(String title, int y, int rows) {}
 
@@ -39,7 +39,7 @@ public final class FishingPage {
                 var item = BuiltInRegistries.ITEM.getOptional(MobsInfo.parse(f.item)).orElse(null);
                 if (item == null) continue;
                 cells.add(new Cell(new ItemStack(item, f.count), 7 + (i % PER_ROW) * STEP_X,
-                        y + 12 + (i / PER_ROW) * STEP_Y, f.chance));
+                        y + 12 + (i / PER_ROW) * STEP_Y, f.chance, f));
             }
             y += NEXT + (rows - 1) * STEP_Y;
         }

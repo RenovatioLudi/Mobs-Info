@@ -8,6 +8,8 @@ import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.builder.ITooltipBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
+import mezz.jei.api.gui.widgets.IRecipeExtrasBuilder;
+import gtnhqol.mobsinfo.client.Variants;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeIngredientRole;
@@ -97,7 +99,7 @@ public final class VillagerCategory implements IRecipeCategory<VillagerPage> {
             try {
                 EntityPreview.draw(g, entity, page.zoom(), mouseX, mouseY);
             } catch (RuntimeException | LinkageError e) {
-                if (page.previewFailed++ == 0) MobsInfo.LOGGER.warn("Mobs Info could not draw {}", page.villager.profession, e);
+                if (page.previewFailed++ == 0 && gtnhqol.mobsinfo.MobsInfoConfig.SHOW_RENDER_ERRORS) MobsInfo.LOGGER.warn("Mobs Info could not draw {}", page.villager.profession, e);
             }
         }
         int x = 57, y = 17;
@@ -115,6 +117,34 @@ public final class VillagerCategory implements IRecipeCategory<VillagerPage> {
             if (!c.in2().isEmpty()) builder.addSlot(RecipeIngredientRole.INPUT, c.x() + 18, c.y()).addItemStack(c.in2());
             builder.addSlot(RecipeIngredientRole.OUTPUT, c.x() + 59, c.y()).addItemStack(c.out());
         }
+    }
+
+    @Override
+    public void onDisplayedIngredientsUpdate(VillagerPage page, java.util.List<mezz.jei.api.gui.ingredient.IRecipeSlotDrawable> slots,
+            IFocusGroup focuses) {
+        CycleWidget.restore(slots);
+    }
+
+    @Override
+    public void createRecipeExtras(IRecipeExtrasBuilder builder, VillagerPage page, IFocusGroup focuses) {
+        CycleWidget widget = new CycleWidget();
+        var inputs = builder.getRecipeSlots().getSlots(RecipeIngredientRole.INPUT);
+        var outputs = builder.getRecipeSlots().getSlots(RecipeIngredientRole.OUTPUT);
+        int in = 0, out = 0;
+        for (VillagerPage.Cell c : page.cells) {
+            var t = c.trade();
+            if (in < inputs.size()) cycle(widget, inputs.get(in++), c.in1(), t.in1Enchanted, t.in1Sizes);
+            if (!c.in2().isEmpty() && in < inputs.size()) cycle(widget, inputs.get(in++), c.in2(), t.in2Enchanted, t.in2Sizes);
+            if (out < outputs.size()) cycle(widget, outputs.get(out++), c.out(), t.outEnchanted, t.outSizes);
+        }
+        builder.addWidget(widget);
+    }
+
+    private static void cycle(CycleWidget widget, mezz.jei.api.gui.ingredient.IRecipeSlotDrawable slot, ItemStack base,
+            boolean enchanted, java.util.Set<Integer> sizes) {
+        if (!enchanted && sizes.size() < 2) return;
+        // vanilla enchants its traded gear at 5 to 19 levels
+        widget.cycle(slot, () -> Variants.roll(base, enchanted ? 5 + (int) (Math.random() * 15) : -1, false, -1, -1, sizes));
     }
 
     @Override

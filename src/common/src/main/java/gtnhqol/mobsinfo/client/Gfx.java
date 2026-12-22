@@ -100,19 +100,22 @@ public final class Gfx {
     }
     //#endif
 
+    /** The test driver's stand-in for a held Shift key, which it cannot press. */
+    public static boolean testShift;
+
     //#if <=1.21.1
     public static boolean shift() {
-        return net.minecraft.client.gui.screens.Screen.hasShiftDown();
+        return testShift || net.minecraft.client.gui.screens.Screen.hasShiftDown();
     }
     //#elif >=26.3
     public static boolean shift() {
-        return com.mojang.blaze3d.platform.InputConstants.isKeyDown(340)
+        return testShift || com.mojang.blaze3d.platform.InputConstants.isKeyDown(340)
                 || com.mojang.blaze3d.platform.InputConstants.isKeyDown(344);
     }
     //#else
     public static boolean shift() {
         var w = Minecraft.getInstance().getWindow();
-        return com.mojang.blaze3d.platform.InputConstants.isKeyDown(w, 340)
+        return testShift || com.mojang.blaze3d.platform.InputConstants.isKeyDown(w, 340)
                 || com.mojang.blaze3d.platform.InputConstants.isKeyDown(w, 344);
     }
     //#endif

@@ -36,12 +36,18 @@ public final class SyncData {
         public double chance;
         public int enchant = -1;
         public boolean damage;
+        /** Remaining durability range (0 to 1) of a damaged stack; -1 for GTNH's equipment range. */
+        public float damageMin = -1, damageMax = -1;
     }
 
     /** One trade of a villager profession; chances are shares (0 to 1). */
     public static final class Trade {
         public int level = 1;
         public String in1 = "minecraft:air";
+        /** The stack sizes and enchanted states seen over many rolls, per input and output. */
+        public final java.util.TreeSet<Integer> in1Sizes = new java.util.TreeSet<>(), in2Sizes = new java.util.TreeSet<>(),
+                outSizes = new java.util.TreeSet<>();
+        public boolean in1Enchanted, in2Enchanted, outEnchanted;
         public int in1Count = 1;
         public String in2 = "";
         public int in2Count;
@@ -70,6 +76,7 @@ public final class SyncData {
         /** Enchantment power when the stack is randomly enchanted, else -1. */
         public int enchant = -1;
         public boolean randomDamage;
+        public float damageMin = -1, damageMax = -1;
         /** Extra tooltip lines, plain text (conditions the analysis could not evaluate). */
         public final List<String> notes = new ArrayList<>();
     }
@@ -111,6 +118,8 @@ public final class SyncData {
                     out.writeBoolean(d.playerOnly);
                     out.writeInt(d.enchant);
                     out.writeBoolean(d.randomDamage);
+                    out.writeFloat(d.damageMin);
+                    out.writeFloat(d.damageMax);
                     out.writeInt(d.notes.size());
                     for (String n : d.notes) out.writeUTF(n);
                 }
@@ -129,6 +138,8 @@ public final class SyncData {
             out.writeDouble(f.chance);
             out.writeInt(f.enchant);
             out.writeBoolean(f.damage);
+            out.writeFloat(f.damageMin);
+            out.writeFloat(f.damageMax);
         }
         out.writeInt(villagers.size());
         for (Villager v : villagers) {
@@ -144,6 +155,12 @@ public final class SyncData {
                 out.writeInt(t.outCount);
                 out.writeDouble(t.chance);
                 out.writeDouble(t.realChance);
+                writeSizes(out, t.in1Sizes);
+                writeSizes(out, t.in2Sizes);
+                writeSizes(out, t.outSizes);
+                out.writeBoolean(t.in1Enchanted);
+                out.writeBoolean(t.in2Enchanted);
+                out.writeBoolean(t.outEnchanted);
             }
         }
     }
@@ -158,6 +175,8 @@ public final class SyncData {
             f.chance = in.readDouble();
             f.enchant = in.readInt();
             f.damage = in.readBoolean();
+            f.damageMin = in.readFloat();
+            f.damageMax = in.readFloat();
             fishing.add(f);
         }
         n = in.readInt();
@@ -176,10 +195,26 @@ public final class SyncData {
                 tr.outCount = in.readInt();
                 tr.chance = in.readDouble();
                 tr.realChance = in.readDouble();
+                readSizes(in, tr.in1Sizes);
+                readSizes(in, tr.in2Sizes);
+                readSizes(in, tr.outSizes);
+                tr.in1Enchanted = in.readBoolean();
+                tr.in2Enchanted = in.readBoolean();
+                tr.outEnchanted = in.readBoolean();
                 v.trades.add(tr);
             }
             villagers.add(v);
         }
+    }
+
+    private static void writeSizes(DataOutputStream out, java.util.Set<Integer> sizes) throws IOException {
+        out.writeByte(sizes.size());
+        for (int s : sizes) out.writeByte(s);
+    }
+
+    private static void readSizes(DataInputStream in, java.util.Set<Integer> sizes) throws IOException {
+        int n = in.readUnsignedByte();
+        for (int i = 0; i < n; i++) sizes.add(in.readUnsignedByte());
     }
 
     /** Reads a payload written by {@link #toBytes()}; the kind byte has been checked by the caller. */
@@ -211,6 +246,8 @@ public final class SyncData {
                     drop.playerOnly = in.readBoolean();
                     drop.enchant = in.readInt();
                     drop.randomDamage = in.readBoolean();
+                    drop.damageMin = in.readFloat();
+                    drop.damageMax = in.readFloat();
                     int notes = in.readInt();
                     for (int k = 0; k < notes; k++) drop.notes.add(in.readUTF());
                     m.drops.add(drop);

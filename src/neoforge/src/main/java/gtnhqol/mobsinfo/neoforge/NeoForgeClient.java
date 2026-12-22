@@ -48,6 +48,9 @@ public final class NeoForgeClient {
         NeoForge.EVENT_BUS.addListener((ScreenEvent.MouseScrolled.Pre e) -> {
             if (gtnhqol.mobsinfo.client.Zoom.scroll(e.getScrollDeltaY())) e.setCanceled(true);
         });
+        NeoForge.EVENT_BUS.addListener((ScreenEvent.MouseButtonPressed.Pre e) -> {
+            if (gtnhqol.mobsinfo.client.SwordClick.click(e.getButton())) e.setCanceled(true);
+        });
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> ClientState.disconnected());
     }
 }

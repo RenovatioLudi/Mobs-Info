@@ -92,9 +92,12 @@ public final class MobScanner {
             m.boss = mob instanceof WitherBoss || mob instanceof EnderDragon || isBossTagged(type);
             JsonObject table = lootTableOf(server, type);
             if (table != null) addDrops(m, analyzer.analyze(table));
+            addSizeRule(m);
+            MobEquipment.add(m, mob);
             if (m.drops.isEmpty() && !MobsInfoConfig.INCLUDE_EMPTY_MOBS) continue;
             addSpawns(m, type, biomes, structures);
             data.mobs.add(m);
+            if (MobsInfoConfig.LOGGING_LEVEL > 0) MobsInfo.LOGGER.info("Mapped {}", id);
         }
         data.mobs.sort(Comparator.comparing((SyncData.Mob x) -> x.id));
     }
@@ -114,6 +117,8 @@ public final class MobScanner {
                 f.chance = share[c] * it.baseProbability;
                 f.enchant = it.enchant;
                 f.damage = it.damage;
+                f.damageMin = it.damageMin;
+                f.damageMax = it.damageMax;
                 data.fishing.add(f);
             }
         }
@@ -142,11 +147,37 @@ public final class MobScanner {
             d.lootable = it.looting3 > Math.max(it.base, it.noPlayer) * 1.0001 + 1e-9;
             d.enchant = it.enchant;
             d.randomDamage = it.damage;
+            d.damageMin = it.damageMin;
+            d.damageMax = it.damageMax;
             d.notes.addAll(it.notes);
             drops.add(d);
         }
         drops.sort(Comparator.comparingInt((SyncData.Drop d) -> d.type));
         m.drops.addAll(drops);
+    }
+
+    /** GTNH's extras/Minecraft: the slime ball and magma cream say which size drops them. */
+    private static void addSizeRule(SyncData.Mob m) {
+        String key, item;
+        if (m.id.equals("minecraft:slime")) {
+            key = "mobsinfo.extras.minecraft_slime";
+            item = "minecraft:slime_ball";
+        } else if (m.id.equals("minecraft:magma_cube")) {
+            key = "mobsinfo.extras.minecraft_magma_cube";
+            item = "minecraft:magma_cream";
+        } else {
+            return;
+        }
+        for (SyncData.Drop d : m.drops) {
+            if (!d.item.equals(item)) continue;
+            // the table states the size as an entity condition, which this line replaces
+            d.notes.removeIf(n -> n.startsWith("mobsinfo.note.entity"));
+            d.notes.add(0, key);
+            // GTNH lists it first
+            m.drops.remove(d);
+            m.drops.add(0, d);
+            return;
+        }
     }
 
     private static void addSpawns(SyncData.Mob m, EntityType<?> type, Registry<Biome> biomes,

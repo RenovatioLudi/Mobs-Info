@@ -21,6 +21,8 @@ public final class ClientState {
 
     /** Opens the Mob Info pages in the recipe viewer. The JEI plugin sets it; without a viewer it does nothing. */
     public static Runnable open = () -> {};
+    /** Opens every Mob Info page (the sword icon). */
+    public static Runnable openMobs = () -> {};
 
     private ClientState() {}
 
@@ -46,6 +48,7 @@ public final class ClientState {
         sync = new SyncData();
         KILLED.clear();
         Zoom.clear();
+        SwordClick.clear();
         onChange.run();
     }
 

@@ -8,6 +8,8 @@ import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.builder.ITooltipBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
+import mezz.jei.api.gui.widgets.IRecipeExtrasBuilder;
+import gtnhqol.mobsinfo.client.Variants;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeIngredientRole;
@@ -110,5 +112,26 @@ public final class FishingCategory implements IRecipeCategory<FishingPage> {
                     .addRichTooltipCallback((view, tooltip) ->
                             tooltip.add(Component.literal(I18n.get("mobsinfo.mobhandlerfishing.tooltip_chance", gtnhqol.mobsinfo.client.Gfx.dec(c.chance() * 100d, 4)))));
         }
+    }
+
+    @Override
+    public void onDisplayedIngredientsUpdate(FishingPage page, java.util.List<mezz.jei.api.gui.ingredient.IRecipeSlotDrawable> slots,
+            IFocusGroup focuses) {
+        CycleWidget.restore(slots);
+    }
+
+    @Override
+    public void createRecipeExtras(IRecipeExtrasBuilder builder, FishingPage page, IFocusGroup focuses) {
+        CycleWidget widget = new CycleWidget();
+        var outputs = builder.getRecipeSlots().getSlots(RecipeIngredientRole.OUTPUT);
+        for (int i = 0; i < outputs.size() && i < page.cells.size(); i++) {
+            FishingPage.Cell c = page.cells.get(i);
+            var f = c.fish();
+            if (f.enchant >= 0 || f.damage) {
+                widget.cycle(outputs.get(i), () -> Variants.roll(c.stack(), f.enchant, f.damage, f.damageMin, f.damageMax,
+                        java.util.List.of()));
+            }
+        }
+        builder.addWidget(widget);
     }
 }

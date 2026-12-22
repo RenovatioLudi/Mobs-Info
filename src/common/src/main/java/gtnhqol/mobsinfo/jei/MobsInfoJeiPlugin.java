@@ -61,6 +61,7 @@ public final class MobsInfoJeiPlugin implements IModPlugin {
         runtime = jei;
         ClientState.onChange = MobsInfoJeiPlugin::refresh;
         ClientState.open = () -> jei.getRecipesGui().showTypes(List.of(MobCategory.TYPE, VillagerCategory.TYPE));
+        ClientState.openMobs = () -> jei.getRecipesGui().showTypes(List.of(MobCategory.TYPE));
         refresh();
     }
 
@@ -73,6 +74,7 @@ public final class MobsInfoJeiPlugin implements IModPlugin {
         lastSync = null;
         ClientState.onChange = () -> {};
         ClientState.open = () -> {};
+        ClientState.openMobs = () -> {};
     }
 
     private static void refresh() {

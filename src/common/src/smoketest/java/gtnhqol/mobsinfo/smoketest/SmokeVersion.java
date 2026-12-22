@@ -134,6 +134,23 @@ final class SmokeVersion {
         //#endif
     }
 
+    /** A left click (press and release) in the game's mouse handler. */
+    static void click(Minecraft mc) throws ReflectiveOperationException {
+        Window w = mc.getWindow();
+        //#if <=1.21.1
+        Method press = method(mc.mouseHandler.getClass(), new String[] {"onPress", "m_91530_", "method_1601"}, long.class,
+                int.class, int.class, int.class);
+        press.invoke(mc.mouseHandler, handle(w), 0, PRESS, 0);
+        press.invoke(mc.mouseHandler, handle(w), 0, RELEASE, 0);
+        //#else
+        Method button = method(mc.mouseHandler.getClass(), new String[] {"onButton"}, long.class,
+                net.minecraft.client.input.MouseButtonInfo.class, int.class);
+        var info = new net.minecraft.client.input.MouseButtonInfo(0, 0);
+        button.invoke(mc.mouseHandler, handle(w), info, PRESS);
+        button.invoke(mc.mouseHandler, handle(w), info, RELEASE);
+        //#endif
+    }
+
     /** True when the game's mouse is at window pixel x (26.4's mouse handler has no getters: always true there). */
     static boolean mouseAt(Minecraft mc, double rx) {
         //#if 26.4

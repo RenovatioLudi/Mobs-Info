@@ -123,6 +123,21 @@ public final class MobsInfoSmoke {
                 report("gui scale " + w.getGuiScale() + " (" + w.getGuiScaledWidth() + "x" + w.getGuiScaledHeight() + ")");
             }
             case "move" -> moveMouse(mc, Double.parseDouble(a[1]), Double.parseDouble(a[2])); // move <gui x> <gui y>
+            case "unhide" -> { // the pages hidden by "page" come back
+                unhide.run();
+                unhide = () -> {};
+                report("unhidden");
+            }
+            case "click" -> { // click: left click where the mouse is, through the game's mouse handler
+                SmokeVersion.click(mc);
+                waitTicks = 10;
+                report("clicked");
+            }
+            case "shift" -> { // shift on|off
+                gtnhqol.mobsinfo.client.Gfx.testShift = a[1].equals("on");
+                waitTicks = 5;
+                report("shift " + a[1]);
+            }
             case "key" -> {
                 if (lastX >= 0) moveMouse(mc, lastX, lastY);
                 SmokeVersion.pressKey(mc, SmokeVersion.keyCode(a[1]));
