@@ -49,6 +49,16 @@ legacyForge {
     }
 }
 
+mixin {
+    add sourceSets.main, 'mobsinfo.refmap.json'
+    config 'mobsinfo.mixins.json'
+}
+
+// Forge finds a mod's mixin config through this manifest line
+tasks.named('jar', Jar) {
+    manifest.attributes('MixinConfigs': 'mobsinfo.mixins.json')
+}
+
 obfuscation {
     reobfuscate(smoketestJar, sourceSets.smoketest) {
         archiveBaseName = 'mobsinfo-smoketest-forge-1.20.1'
@@ -58,6 +68,7 @@ obfuscation {
 }
 
 dependencies {
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
     // JEI API (also served by NEI Rewrite), optional and not bundled
     compileOnly "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
     compileOnly "mezz.jei:jei-${minecraft_version}-forge-api:${jei_version}"

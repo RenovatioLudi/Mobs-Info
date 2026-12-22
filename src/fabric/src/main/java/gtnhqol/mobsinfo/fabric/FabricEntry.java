@@ -1,5 +1,6 @@
 package gtnhqol.mobsinfo.fabric;
 
+import net.fabricmc.fabric.api.entity.FakePlayer;
 import gtnhqol.mobsinfo.MobsInfo;
 import gtnhqol.mobsinfo.MobsInfoConfig;
 import gtnhqol.mobsinfo.net.Payloads;
@@ -29,6 +30,7 @@ public final class FabricEntry implements ModInitializer {
     public void onInitialize() {
         MobsInfo.configDir = FabricLoader.getInstance().getConfigDir();
         MobsInfoConfig.load(MobsInfo.configDir);
+        MobsInfo.fakePlayer = FakePlayer::get;
         MobsInfo.modName = id -> FabricLoader.getInstance().getModContainer(id)
                 .map(c -> c.getMetadata().getName()).orElse(id);
 
