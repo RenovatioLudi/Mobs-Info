@@ -148,7 +148,7 @@ public final class ServerState {
             return 0;
         });
         // GTNH's CommandHandler answers a word it does not know itself
-        root.then(Commands.argument("option", StringArgumentType.greedyString()).executes(ctx -> {
+        root.then(Commands.argument("option", greedy()).executes(ctx -> {
             ctx.getSource().sendFailure(Component.translatable("mobsinfo.commandhandler.cant_find",
                     StringArgumentType.getString(ctx, "option").split(" ")[0]));
             ctx.getSource().sendFailure(Component.translatable("mobsinfo.commandhandler.generic_help"));
@@ -163,7 +163,7 @@ public final class ServerState {
             return 1;
         }));
         root.then(Commands.literal("config").requires(ServerState::owner).executes(ctx -> invalidOption(ctx.getSource()))
-                .then(Commands.argument("option", StringArgumentType.greedyString())
+                .then(Commands.argument("option", greedy())
                         .executes(ctx -> invalidOption(ctx.getSource())))
                 .then(Commands.literal("reload").executes(ctx -> {
                     reload();
@@ -218,6 +218,15 @@ public final class ServerState {
         dispatcher.register(Commands.literal("mi").executes(root.getCommand()).redirect(node));
     }
 
+    /** A rest-of-the-line argument; 26.4 cannot load a world with Brigadier's own type in a command. */
+    private static com.mojang.brigadier.arguments.ArgumentType<String> greedy() {
+        //#if >=26.4
+        return net.minecraft.commands.arguments.StringArgument.greedyString();
+        //#else
+        return StringArgumentType.greedyString();
+        //#endif
+    }
+
     private static int invalidOption(CommandSourceStack source) {
         source.sendFailure(Component.translatable("mobsinfo.command.config.invalid_option"));
         return 0;
@@ -238,7 +247,7 @@ public final class ServerState {
     }
 
     private static RequiredArgumentBuilder<CommandSourceStack, String> mobArgument() {
-        return Commands.argument("mob", StringArgumentType.greedyString())
+        return Commands.argument("mob", greedy())
                 .suggests((ctx, builder) -> {
                     String typed = builder.getRemainingLowerCase();
                     for (var m : data.mobs) if (m.id.toLowerCase().contains(typed)) builder.suggest(m.id);
