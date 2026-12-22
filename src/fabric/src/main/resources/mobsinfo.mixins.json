@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "gtnhqol.mobsinfo.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": [
+    "LivingEntityDropsInvoker",
+    "ServerLevelCaptureMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

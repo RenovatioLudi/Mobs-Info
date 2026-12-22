@@ -34,6 +34,15 @@ public final class MobsInfo {
     public static BiConsumer<ServerPlayer, byte[]> toPlayer = (player, data) -> {};
     /** Turns a mod id into the display name of the mod ("minecraft" gives "Minecraft"). Set by the loader. */
     public static Function<String, String> modName = id -> id;
+    /** The player a simulated kill is credited to. Set by the loader. */
+    public static Function<net.minecraft.server.level.ServerLevel, ServerPlayer> fakePlayer;
+    /** Runs a mob's drop code with the loader's death-drop event around it, if the loader has one. */
+    public static DropEvent dropEvent = (mob, source, drop) -> drop.run();
+
+    public interface DropEvent {
+        void run(net.minecraft.world.entity.LivingEntity mob, net.minecraft.world.damagesource.DamageSource source,
+                Runnable drop);
+    }
 
     private MobsInfo() {
     }

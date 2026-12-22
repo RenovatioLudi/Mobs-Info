@@ -1,5 +1,12 @@
 package gtnhqol.mobsinfo.forge;
 
+import gtnhqol.mobsinfo.server.CodeDrops;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraftforge.common.ForgeHooks;
+import net.minecraftforge.common.util.FakePlayerFactory;
 import gtnhqol.mobsinfo.MobsInfo;
 import gtnhqol.mobsinfo.MobsInfoConfig;
 import gtnhqol.mobsinfo.server.ServerState;
@@ -34,6 +41,21 @@ public final class ForgeEntry {
 
         MobsInfo.configDir = FMLPaths.CONFIGDIR.get();
         MobsInfoConfig.load(MobsInfo.configDir);
+        MobsInfo.fakePlayer = FakePlayerFactory::getMinecraft;
+        MobsInfo.dropEvent = (mob, source, drop) -> {
+            // What the drop code spawns is collected by the entity, as in a death, and shown to the event
+            mob.captureDrops(new ArrayList<>());
+            Collection<ItemEntity> drops;
+            try {
+                drop.run();
+            } finally {
+                drops = mob.captureDrops(null);
+            }
+            // a cancelled event still leaves the mob's own drops listed, as in GTNH
+            List<ItemEntity> own = List.copyOf(drops);
+            boolean cancelled = ForgeHooks.onLivingDrops(mob, source, drops, 0, true);
+            for (ItemEntity item : cancelled ? own : drops) CodeDrops.capture(item);
+        };
         MobsInfo.modName = id -> ModList.get().getModContainerById(id).map(c -> c.getModInfo().getDisplayName()).orElse(id);
         ForgeNet.register();
 

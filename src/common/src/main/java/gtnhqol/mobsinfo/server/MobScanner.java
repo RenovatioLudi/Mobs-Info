@@ -94,7 +94,7 @@ public final class MobScanner {
             m.boss = mob instanceof WitherBoss || mob instanceof EnderDragon || isBossTagged(type);
             JsonObject table = lootTableOf(server, type, mob);
             if (table != null) addDrops(m, analyzer.analyze(table));
-            addCodeDrops(m);
+            CodeDrops.add(m, mob, server.overworld());
             addSizeRule(m);
             MobEquipment.add(m, mob);
             if (m.drops.isEmpty() && !MobsInfoConfig.INCLUDE_EMPTY_MOBS) continue;
@@ -162,14 +162,6 @@ public final class MobScanner {
         }
         drops.sort(Comparator.comparingInt((SyncData.Drop d) -> d.type));
         m.drops.addAll(drops);
-    }
-
-    /** The wither drops its star from code, not from its loot table (WitherBoss.dropCustomDeathLoot). */
-    private static void addCodeDrops(SyncData.Mob m) {
-        if (!m.id.equals("minecraft:wither")) return;
-        SyncData.Drop d = new SyncData.Drop();
-        d.item = "minecraft:nether_star";
-        m.drops.add(0, d);
     }
 
     /** GTNH's extras/Minecraft: the slime ball and magma cream say which size drops them. */

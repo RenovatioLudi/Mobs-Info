@@ -38,3 +38,6 @@ Adds recipe viewer pages for mob drops, villager trades and fishing loot, ported
     versionRange="[0,)"
     ordering="AFTER"
     side="BOTH"
+
+[[mixins]]
+config="${mod_id}.mixins.json"
