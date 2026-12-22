@@ -76,6 +76,8 @@ public final class LootAnalyzer {
         JsonObject sub; // a referenced table
         double weight = 1;
         double gate = 1;
+        /** Only for a kill by one particular creature (a frog's froglight). */
+        boolean special;
         double count = 1;
         int enchant = -1;
         boolean damage;
@@ -142,7 +144,8 @@ public final class LootAnalyzer {
             if (l.gate <= 0 || (l.item == null && l.sub == null)) continue;
             double others = 0;
             for (int j = 0; j < leaves.size(); j++) {
-                if (j != i) others += leaves.get(j).gate * leaves.get(j).weight;
+                // an entry for one killer only does not compete for an ordinary kill, nor the reverse
+                if (j != i && !l.special && !leaves.get(j).special) others += leaves.get(j).gate * leaves.get(j).weight;
             }
             double denom = l.weight + others;
             double sel = denom <= 0 ? 0 : l.gate * l.weight / denom;
@@ -202,6 +205,9 @@ public final class LootAnalyzer {
                 double weight = Math.max(0, mean(entry.get("weight"), 1));
                 Leaf base = new Leaf();
                 base.gate = g;
+                for (JsonElement ce : array(entry, "conditions")) {
+                    if (ce.isJsonObject()) base.special |= oneKiller(ce.getAsJsonObject());
+                }
                 base.weight = weight;
                 base.notes.addAll(notes);
                 if (type.equals("item")) {
@@ -233,6 +239,7 @@ public final class LootAnalyzer {
     private static Leaf copy(Leaf b) {
         Leaf l = new Leaf();
         l.gate = b.gate;
+        l.special = b.special;
         l.weight = b.weight;
         l.notes.addAll(b.notes);
         return l;
@@ -313,6 +320,7 @@ public final class LootAnalyzer {
             case "inverted": {
                 JsonElement t = c.get("term");
                 if (t == null || !t.isJsonObject()) return 1;
+                if (oneKiller(t.getAsJsonObject())) return 1; // an ordinary kill is not by that creature
                 Set<String> inner = new LinkedHashSet<>();
                 double q = condition(t.getAsJsonObject(), new Ctx(ctx.looting, ctx.player, true), inner);
                 // "not <something unknown>" is as unknown as the thing itself: it counts, with the same note
@@ -345,6 +353,17 @@ public final class LootAnalyzer {
                 if (ctx.collectNotes) notes.add("mobsinfo.note." + type);
                 return 1;
         }
+    }
+
+    /** A damage source condition that names a creature other than the player as the killer. */
+    private static boolean oneKiller(JsonObject c) {
+        if (!bare(string(c, "condition", "")).equals("damage_source_properties")) return false;
+        JsonElement p = c.get("predicate");
+        if (p == null || !p.isJsonObject()) return false;
+        JsonElement source = p.getAsJsonObject().get("source_entity");
+        if (source == null || !source.isJsonObject()) return false;
+        String type = bare(string(source.getAsJsonObject(), "type", ""));
+        return !type.isEmpty() && !type.equals("player");
     }
 
     // ---- JSON helpers ----
