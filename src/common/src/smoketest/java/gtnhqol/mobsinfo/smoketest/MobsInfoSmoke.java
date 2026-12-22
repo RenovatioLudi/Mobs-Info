@@ -179,7 +179,7 @@ public final class MobsInfoSmoke {
             case "expect" -> { // expect <probe> <value>
                 String got = probe(a);
                 // the expected value is everything after the probe and its arguments ("drop" takes two)
-                String want = String.join(" ", java.util.Arrays.copyOfRange(a, a[1].equals("drop") ? 4 : 2, a.length));
+                String want = String.join(" ", java.util.Arrays.copyOfRange(a, a[1].equals("drop") ? 4 : a[1].equals("health") || a[1].equals("fishdrop") || a[1].equals("entity") ? 3 : 2, a.length));
                 check(line + " (" + want + ")", got.equals(want), got);
             }
             case "print" -> report("PROBE " + line.substring(6) + " = " + probe(a));
@@ -244,6 +244,29 @@ public final class MobsInfoSmoke {
                     if (p.mob.id.equals(a[2])) yield p.type + " -> " + p.entity();
                 }
                 yield "no page";
+            }
+            case "health" -> { // health <mob id>
+                for (var m : ClientState.sync.mobs) if (m.id.equals(a[2])) yield String.valueOf(m.maxHealth);
+                yield "none";
+            }
+            case "fishdrop" -> { // fishdrop <item id>: count and potion of the first fishing entry of that item
+                for (var f : ClientState.sync.fishing) {
+                    if (f.item.equals(a[2])) yield "x" + f.count + (f.potion.isEmpty() ? "" : " " + f.potion);
+                }
+                yield "none";
+            }
+            case "bookfinds" -> { // how many fishing pages looking up an enchanted book finds
+                var rt = SmokeJei.runtime;
+                //#if >=1.21.1
+                var books = gtnhqol.mobsinfo.data.Stacks.books(Minecraft.getInstance().level.registryAccess());
+                //#else
+                var books = gtnhqol.mobsinfo.data.Stacks.books();
+                //#endif
+                yield String.valueOf(rt.getRecipeManager().createRecipeLookup(gtnhqol.mobsinfo.jei.FishingCategory.TYPE)
+                        .limitFocus(java.util.List.of(rt.getJeiHelpers().getFocusFactory().createFocus(
+                                mezz.jei.api.recipe.RecipeIngredientRole.OUTPUT, mezz.jei.api.constants.VanillaTypes.ITEM_STACK,
+                                books.get(books.size() - 1))))
+                        .get().count());
             }
             case "fish" -> String.valueOf(ClientState.sync.fishing.size());
             case "screen" -> SmokeVersion.screen(Minecraft.getInstance()) == null ? "none"
