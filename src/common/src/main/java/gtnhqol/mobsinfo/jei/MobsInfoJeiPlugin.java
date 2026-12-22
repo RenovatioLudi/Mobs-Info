@@ -68,6 +68,7 @@ public final class MobsInfoJeiPlugin implements IModPlugin {
         ClientState.onChange = MobsInfoJeiPlugin::refresh;
         ClientState.open = () -> jei.getRecipesGui().showTypes(List.of(MobCategory.TYPE, VillagerCategory.TYPE));
         ClientState.openMobs = () -> jei.getRecipesGui().showTypes(List.of(MobCategory.TYPE));
+        ClientState.openVillagers = () -> jei.getRecipesGui().showTypes(List.of(VillagerCategory.TYPE));
         refresh();
     }
 
@@ -81,10 +82,13 @@ public final class MobsInfoJeiPlugin implements IModPlugin {
         ClientState.onChange = () -> {};
         ClientState.open = () -> {};
         ClientState.openMobs = () -> {};
+        ClientState.openVillagers = () -> {};
     }
 
     private static void refresh() {
         if (runtime == null) return;
+        // the killed list changes nothing unless hidden mode locks pages, and NEI Rewrite cannot take pages back
+        if (lastSync == ClientState.sync && !ClientState.sync.hidden) return;
         IRecipeManager manager = runtime.getRecipeManager();
         if (!mobs.isEmpty()) manager.hideRecipes(MobCategory.TYPE, mobs);
         mobs = ClientState.sync.mobEnabled ? ClientState.buildMobPages() : new ArrayList<>();

@@ -151,7 +151,7 @@ public final class MobCategory implements IRecipeCategory<MobPage> {
     //#endif
         Gfx.blit(g, Gfx.MOB_TEX, 0, 0, 0, 0, MobPage.WIDTH, 105);
         MobPage.TextLayout text = Gfx.shift() ? page.shifted : page.plain;
-        SwordClick.check(mouseX, mouseY);
+        SwordClick.check(mouseX, mouseY, ClientState.openMobs);
         int dy = Gfx.shift() ? page.shiftDown : 0;
         if (!page.unlocked) {
             Gfx.push(g, 20, 20, 4);
