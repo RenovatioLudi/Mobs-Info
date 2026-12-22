@@ -89,7 +89,7 @@ public final class VillagerPage implements Zoom.Target {
                     Villager e = MobsInfo.villagerType().create(level);
                     if (e != null) e.setVillagerData(e.getVillagerData().setProfession(profession));
                     //#endif
-                    entity = e;
+                    entity = e == null ? null : EntityPreview.ready(e);
                 } catch (RuntimeException | LinkageError ex) {
                     entity = null;
                 }
