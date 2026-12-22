@@ -32,6 +32,8 @@ public final class SyncData {
     public static final class Fish {
         public String item = "minecraft:air";
         public int count = 1;
+        /** The potion the stack holds, or empty. */
+        public String potion = "";
         public int type;
         public double chance;
         public int enchant = -1;
@@ -55,6 +57,8 @@ public final class SyncData {
         public int in2Count;
         public String out = "minecraft:air";
         public int outCount = 1;
+        /** The potions the output was seen to hold over many rolls. */
+        public final java.util.TreeSet<String> outPotions = new java.util.TreeSet<>();
         /** Chance that the trade is offered once its level is reached. */
         public double chance;
         /** Chance of one pick landing on it. */
@@ -71,6 +75,7 @@ public final class SyncData {
         public static final int NORMAL = 0, RARE = 1, ADDITIONAL = 2;
         public String item = "minecraft:air";
         public int count = 1;
+        public String potion = "";
         public int type = NORMAL;
         public int chance = 10000;
         public boolean lootable;
@@ -113,6 +118,7 @@ public final class SyncData {
                 out.writeInt(m.drops.size());
                 for (Drop d : m.drops) {
                     out.writeUTF(d.item);
+                    out.writeUTF(d.potion);
                     out.writeInt(d.count);
                     out.writeByte(d.type);
                     out.writeInt(d.chance);
@@ -135,6 +141,7 @@ public final class SyncData {
         out.writeInt(fishing.size());
         for (Fish f : fishing) {
             out.writeUTF(f.item);
+            out.writeUTF(f.potion);
             out.writeInt(f.count);
             out.writeByte(f.type);
             out.writeDouble(f.chance);
@@ -165,6 +172,8 @@ public final class SyncData {
                 out.writeBoolean(t.in1Enchanted);
                 out.writeBoolean(t.in2Enchanted);
                 out.writeBoolean(t.outEnchanted);
+                out.writeByte(t.outPotions.size());
+                for (String p : t.outPotions) out.writeUTF(p);
             }
         }
     }
@@ -174,6 +183,7 @@ public final class SyncData {
         for (int i = 0; i < n; i++) {
             Fish f = new Fish();
             f.item = in.readUTF();
+            f.potion = in.readUTF();
             f.count = in.readInt();
             f.type = in.readByte();
             f.chance = in.readDouble();
@@ -207,6 +217,7 @@ public final class SyncData {
                 tr.in1Enchanted = in.readBoolean();
                 tr.in2Enchanted = in.readBoolean();
                 tr.outEnchanted = in.readBoolean();
+                for (int k = in.readUnsignedByte(); k > 0; k--) tr.outPotions.add(in.readUTF());
                 v.trades.add(tr);
             }
             villagers.add(v);
@@ -245,6 +256,7 @@ public final class SyncData {
                 for (int j = 0; j < d; j++) {
                     Drop drop = new Drop();
                     drop.item = in.readUTF();
+                    drop.potion = in.readUTF();
                     drop.count = in.readInt();
                     drop.type = in.readByte();
                     drop.chance = in.readInt();

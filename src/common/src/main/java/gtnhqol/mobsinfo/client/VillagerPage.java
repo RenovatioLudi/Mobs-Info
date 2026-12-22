@@ -1,6 +1,7 @@
 package gtnhqol.mobsinfo.client;
 
 import gtnhqol.mobsinfo.MobsInfo;
+import gtnhqol.mobsinfo.data.Stacks;
 import gtnhqol.mobsinfo.data.SyncData;
 import java.util.ArrayList;
 import java.util.List;
@@ -54,6 +55,7 @@ public final class VillagerPage implements Zoom.Target {
         boolean second = false;
         for (SyncData.Trade t : v.trades) {
             ItemStack in1 = stack(t.in1, t.in1Count), out = stack(t.out, t.outCount);
+            if (!t.outPotions.isEmpty()) out = Stacks.of(out.getItem(), t.outCount, t.outPotions.first());
             ItemStack in2 = t.in2.isEmpty() ? ItemStack.EMPTY : stack(t.in2, t.in2Count);
             if (!in1.isEmpty() && !out.isEmpty()) cells.add(new Cell(in1, in2, out, x, y, x - 1, y - 1, t));
             if (!second) {

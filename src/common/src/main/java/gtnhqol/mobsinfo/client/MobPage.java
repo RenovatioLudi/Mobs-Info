@@ -1,6 +1,7 @@
 package gtnhqol.mobsinfo.client;
 
 import gtnhqol.mobsinfo.MobsInfo;
+import gtnhqol.mobsinfo.data.Stacks;
 import gtnhqol.mobsinfo.data.SyncData;
 import java.util.ArrayList;
 import java.util.List;
@@ -50,14 +51,13 @@ public final class MobPage implements Zoom.Target {
     public final String name;
     public final String modName;
     public final TextLayout plain;
-    public final TextLayout shifted;
+    /** The Shift text without and with the registry id line (F3+H). */
+    private final TextLayout shiftedPlain, shiftedAdvanced;
     public final List<Cell> cells = new ArrayList<>();
     /** The y of every drop-row strip (the strip is drawn at x = 6) and the category title lines. */
     public final List<Integer> stripYs = new ArrayList<>();
     public final List<Line> titles = new ArrayList<>();
     public final int height;
-    /** How far the drops move down while Shift is held, when the Shift text is taller. */
-    public final int shiftDown;
     private LivingEntity entity;
     /** How many times drawing the mob failed; the category logs the first. */
     public int previewFailed;
@@ -80,10 +80,20 @@ public final class MobPage implements Zoom.Target {
         this.name = type == null ? mob.id : type.getDescription().getString();
         String ns = mob.id.substring(0, Math.max(0, mob.id.indexOf(':')));
         this.modName = ns.equals("minecraft") ? "Minecraft" : MobsInfo.modName.apply(ns);
-        this.plain = text(allPlaces, false);
-        this.shifted = text(allPlaces, true);
-        this.shiftDown = unlocked ? shifted.itemsYStart - plain.itemsYStart : 0;
-        this.height = unlocked ? drops() + Math.max(0, shiftDown) : 105;
+        this.plain = text(allPlaces, false, false);
+        this.shiftedPlain = text(allPlaces, true, false);
+        this.shiftedAdvanced = text(allPlaces, true, true);
+        this.height = unlocked ? drops() + Math.max(0, shiftedAdvanced.itemsYStart - plain.itemsYStart) : 105;
+    }
+
+    /** The text while Shift is held; F3+H is read every frame, as GTNH does. */
+    public TextLayout shifted() {
+        return advancedTooltips() ? shiftedAdvanced : shiftedPlain;
+    }
+
+    /** How far the drops move down while Shift is held, when the Shift text is taller. */
+    public int shiftDown() {
+        return unlocked ? shifted().itemsYStart - plain.itemsYStart : 0;
     }
 
     public LivingEntity entity() {
@@ -96,7 +106,10 @@ public final class MobPage implements Zoom.Target {
                     //#else
                     var e = type.create(level);
                     //#endif
-                    if (e instanceof LivingEntity le) entity = le;
+                    if (e instanceof LivingEntity le) {
+                        Stacks.size(le);
+                        entity = le;
+                    }
                 } catch (RuntimeException | LinkageError ex) {
                     entity = null;
                 }
@@ -105,7 +118,7 @@ public final class MobPage implements Zoom.Target {
         return entity;
     }
 
-    private TextLayout text(Set<String> allPlaces, boolean shift) {
+    private TextLayout text(Set<String> allPlaces, boolean shift, boolean advanced) {
         TextLayout t = new TextLayout();
         int y = 7, ys = 10, x = 57;
         List<String> nameLines = wrap(name, WIDTH - x);
@@ -113,7 +126,7 @@ public final class MobPage implements Zoom.Target {
             t.lines.add(new Line((i > 0 ? " " : "") + nameLines.get(i), x, y + ys * i, COLOR_DEFAULT));
         }
         y += ys * nameLines.size() - ys;
-        if (shift && advancedTooltips()) t.lines.add(new Line(mob.id, x, y += ys, COLOR_DEFAULT));
+        if (advanced) t.lines.add(new Line(mob.id, x, y += ys, COLOR_DEFAULT));
         t.lines.add(new Line(I18n.get("mobsinfo.mobhandler.mod") + modName, x, y += ys, COLOR_DEFAULT));
         if (!unlocked) {
             t.itemsYStart = ITEMS_Y_MIN;
@@ -181,7 +194,7 @@ public final class MobPage implements Zoom.Target {
             counts[d.type]++;
             Item item = BuiltInRegistries.ITEM.getOptional(MobsInfo.parse(d.item)).orElse(null);
             if (item == null) continue;
-            cells.add(new Cell(new ItemStack(item, d.count), xoffset, yoffset + ys, d));
+            cells.add(new Cell(Stacks.of(item, d.count, d.potion), xoffset, yoffset + ys, d));
         }
         String[] keys = {"normal_drops", "rare_drops", "additional_drops"};
         int y = ys;

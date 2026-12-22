@@ -111,7 +111,7 @@ public final class MobCategory implements IRecipeCategory<MobPage> {
     public void createRecipeExtras(IRecipeExtrasBuilder builder, MobPage page, IFocusGroup focuses) {
         if (!page.unlocked) return;
         CycleWidget widget = new CycleWidget();
-        widget.shiftDown(() -> page.shiftDown);
+        widget.shiftDown(page::shiftDown);
         // the spawn egg slot changes between egg and spawner on GTNH's clock
         var inputs = builder.getRecipeSlots().getSlots(RecipeIngredientRole.INPUT);
         if (!inputs.isEmpty()) {
@@ -150,9 +150,9 @@ public final class MobCategory implements IRecipeCategory<MobPage> {
     private static void drawPage(GuiGraphics g, MobPage page, double mouseX, double mouseY) {
     //#endif
         Gfx.blit(g, Gfx.MOB_TEX, 0, 0, 0, 0, MobPage.WIDTH, 105);
-        MobPage.TextLayout text = Gfx.shift() ? page.shifted : page.plain;
+        MobPage.TextLayout text = Gfx.shift() ? page.shifted() : page.plain;
         SwordClick.check(mouseX, mouseY, ClientState.openMobs);
-        int dy = Gfx.shift() ? page.shiftDown : 0;
+        int dy = Gfx.shift() ? page.shiftDown() : 0;
         if (!page.unlocked) {
             Gfx.push(g, 20, 20, 4);
             Gfx.text(g, "?", 0, 0, MobPage.COLOR_DEFAULT);
@@ -185,7 +185,7 @@ public final class MobCategory implements IRecipeCategory<MobPage> {
             tooltip.add(Component.literal(I18n.get("mobsinfo.mobhandler.extended_info")));
             for (int i = 1; i <= 5; i++) tooltip.add(Component.literal(I18n.get("mobsinfo.mobhandler.extended_info_" + i)));
         }
-        MobPage.TextLayout text = Gfx.shift() ? page.shifted : page.plain;
+        MobPage.TextLayout text = Gfx.shift() ? page.shifted() : page.plain;
         int[] r = text.spawnRect;
         if (page.unlocked && r != null && mx >= r[0] && mx < r[0] + r[2] && my >= r[1] && my < r[1] + r[3]) {
             for (String s : text.spawnTip) tooltip.add(Component.literal(s));

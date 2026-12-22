@@ -10,6 +10,7 @@ import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.gui.widgets.IRecipeExtrasBuilder;
 import gtnhqol.mobsinfo.client.Variants;
+import gtnhqol.mobsinfo.data.Stacks;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeIngredientRole;
@@ -117,7 +118,13 @@ public final class VillagerCategory implements IRecipeCategory<VillagerPage> {
             builder.addSlot(RecipeIngredientRole.INPUT, c.x(), c.y()).addItemStack(c.in1());
             if (!c.in2().isEmpty()) builder.addSlot(RecipeIngredientRole.INPUT, c.x() + 18, c.y()).addItemStack(c.in2());
             builder.addSlot(RecipeIngredientRole.OUTPUT, c.x() + 59, c.y()).addItemStack(c.out());
+            // the other potions a tipped arrow trade can hold
+            for (String potion : c.trade().outPotions) {
+                builder.addInvisibleIngredients(RecipeIngredientRole.OUTPUT)
+                        .addItemStack(Stacks.of(c.out().getItem(), c.out().getCount(), potion));
+            }
         }
+        if (page.cells.stream().anyMatch(c -> c.out().is(Items.ENCHANTED_BOOK))) Lookups.enchantedBooks(builder);
     }
 
     @Override
@@ -134,18 +141,21 @@ public final class VillagerCategory implements IRecipeCategory<VillagerPage> {
         int in = 0, out = 0;
         for (VillagerPage.Cell c : page.cells) {
             var t = c.trade();
-            if (in < inputs.size()) cycle(widget, inputs.get(in++), c.in1(), t.in1Enchanted, t.in1Sizes);
-            if (!c.in2().isEmpty() && in < inputs.size()) cycle(widget, inputs.get(in++), c.in2(), t.in2Enchanted, t.in2Sizes);
-            if (out < outputs.size()) cycle(widget, outputs.get(out++), c.out(), t.outEnchanted, t.outSizes);
+            if (in < inputs.size()) cycle(widget, inputs.get(in++), c.in1(), t.in1Enchanted, t.in1Sizes, java.util.Set.of());
+            if (!c.in2().isEmpty() && in < inputs.size()) cycle(widget, inputs.get(in++), c.in2(), t.in2Enchanted, t.in2Sizes, java.util.Set.of());
+            if (out < outputs.size()) cycle(widget, outputs.get(out++), c.out(), t.outEnchanted, t.outSizes, t.outPotions);
         }
         builder.addWidget(widget);
     }
 
     private static void cycle(CycleWidget widget, mezz.jei.api.gui.ingredient.IRecipeSlotDrawable slot, ItemStack base,
-            boolean enchanted, java.util.Set<Integer> sizes) {
-        if (!enchanted && sizes.size() < 2) return;
+            boolean enchanted, java.util.Set<Integer> sizes, java.util.Set<String> potions) {
+        if (!enchanted && sizes.size() < 2 && potions.size() < 2) return;
+        java.util.List<String> kinds = java.util.List.copyOf(potions);
         // vanilla enchants its traded gear at 5 to 19 levels
-        widget.cycle(slot, () -> Variants.roll(base, enchanted ? 5 + (int) (Math.random() * 15) : -1, false, -1, -1, sizes));
+        widget.cycle(slot, () -> Variants.roll(
+                kinds.size() < 2 ? base : Stacks.of(base.getItem(), base.getCount(), kinds.get((int) (Math.random() * kinds.size()))),
+                enchanted ? 5 + (int) (Math.random() * 15) : -1, false, -1, -1, sizes));
     }
 
     @Override

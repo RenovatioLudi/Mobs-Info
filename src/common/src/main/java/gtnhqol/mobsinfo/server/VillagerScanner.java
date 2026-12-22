@@ -1,6 +1,7 @@
 package gtnhqol.mobsinfo.server;
 
 import gtnhqol.mobsinfo.MobsInfo;
+import gtnhqol.mobsinfo.data.Stacks;
 import gtnhqol.mobsinfo.data.SyncData;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -85,6 +86,8 @@ public final class VillagerScanner {
                 trade.in1Sizes.add(a.getCount());
                 if (!b.isEmpty()) trade.in2Sizes.add(b.getCount());
                 trade.outSizes.add(r.getCount());
+                String potion = Stacks.potion(r);
+                if (!potion.isEmpty()) trade.outPotions.add(potion);
                 trade.in1Enchanted |= enchanted(a);
                 trade.in2Enchanted |= enchanted(b);
                 trade.outEnchanted |= enchanted(r);

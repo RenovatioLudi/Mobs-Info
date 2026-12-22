@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import gtnhqol.mobsinfo.MobsInfo;
 import gtnhqol.mobsinfo.MobsInfoConfig;
+import gtnhqol.mobsinfo.data.Stacks;
 import gtnhqol.mobsinfo.data.SyncData;
 import java.io.Reader;
 import java.util.ArrayList;
@@ -85,12 +86,13 @@ public final class MobScanner {
                 continue;
             }
             if (!(entity instanceof Mob mob)) continue;
+            Stacks.size(mob);
             SyncData.Mob m = new SyncData.Mob();
             m.id = id;
             m.maxHealth = mob.getMaxHealth();
             m.peaceful = !(mob instanceof Enemy);
             m.boss = mob instanceof WitherBoss || mob instanceof EnderDragon || isBossTagged(type);
-            JsonObject table = lootTableOf(server, type);
+            JsonObject table = lootTableOf(server, type, mob);
             if (table != null) addDrops(m, analyzer.analyze(table));
             addCodeDrops(m);
             addSizeRule(m);
@@ -114,6 +116,9 @@ public final class MobScanner {
                 if (!BuiltInRegistries.ITEM.containsKey(MobsInfo.parse(it.id)) || it.base <= 1e-9) continue;
                 SyncData.Fish f = new SyncData.Fish();
                 f.item = it.id;
+                f.potion = it.potion;
+                // the stack size the table gives (GTNH shows the fished stack itself: 10 ink sacs)
+                f.count = (int) Math.max(1, Math.round(it.base / Math.max(1e-9, it.baseProbability)));
                 f.type = c;
                 f.chance = share[c] * it.baseProbability;
                 f.enchant = it.enchant;
@@ -135,6 +140,7 @@ public final class MobScanner {
             if (!BuiltInRegistries.ITEM.containsKey(MobsInfo.parse(it.id))) continue;
             SyncData.Drop d = new SyncData.Drop();
             d.item = it.id;
+            d.potion = it.potion;
             int chance = (int) Math.round(e * 10000d);
             int count = 1;
             if (chance > 10000) {
@@ -268,16 +274,16 @@ public final class MobScanner {
     }
 
     @SuppressWarnings("unchecked")
-    private static JsonObject lootTableOf(MinecraftServer server, EntityType<?> type) {
+    private static JsonObject lootTableOf(MinecraftServer server, EntityType<?> type, Mob mob) {
         //#if >=26.1.2
         Optional<ResourceKey<LootTable>> key = type.getDefaultLootTable();
         if (key.isEmpty()) return null;
         return readTable(server, key.get().identifier().toString());
         //#elif >=1.21.1
-        ResourceKey<LootTable> key = type.getDefaultLootTable();
-        return readTable(server, key.location().toString());
+        // asked of the mob itself: before 26 a sheep's table goes by its colour
+        return readTable(server, mob.getLootTable().location().toString());
         //#else
-        return readTable(server, type.getDefaultLootTable().toString());
+        return readTable(server, mob.getLootTable().toString());
         //#endif
     }
 

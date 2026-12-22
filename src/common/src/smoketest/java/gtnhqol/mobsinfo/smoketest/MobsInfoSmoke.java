@@ -124,6 +124,24 @@ public final class MobsInfoSmoke {
                 report("gui scale " + w.getGuiScale() + " (" + w.getGuiScaledWidth() + "x" + w.getGuiScaledHeight() + ")");
             }
             case "move" -> moveMouse(mc, Double.parseDouble(a[1]), Double.parseDouble(a[2])); // move <gui x> <gui y>
+            case "show1" -> { // show1 <mob id>: showRecipes with that one page (NEI request 6)
+                var rt = SmokeJei.runtime;
+                var one = rt.getRecipeManager().createRecipeLookup(gtnhqol.mobsinfo.jei.MobCategory.TYPE).get()
+                        .filter(p -> p.mob.id.equals(a[1])).toList();
+                rt.getRecipesGui().showRecipes(rt.getRecipeManager().getRecipeCategory(gtnhqol.mobsinfo.jei.MobCategory.TYPE),
+                        one, List.of());
+                waitTicks = 30;
+                report("showRecipes " + one.size());
+            }
+            case "hide1" -> { // hide1 <mob id>: hideRecipes on that page, then open the category (NEI request 7)
+                var rt = SmokeJei.runtime;
+                var one = rt.getRecipeManager().createRecipeLookup(gtnhqol.mobsinfo.jei.MobCategory.TYPE).get()
+                        .filter(p -> p.mob.id.equals(a[1])).toList();
+                rt.getRecipeManager().hideRecipes(gtnhqol.mobsinfo.jei.MobCategory.TYPE, one);
+                rt.getRecipesGui().showTypes(List.of(gtnhqol.mobsinfo.jei.MobCategory.TYPE));
+                waitTicks = 30;
+                report("hidden " + one.size());
+            }
             case "tab2" -> { // NEI's second category tab: 47 gui px left of the middle, at every GUI scale
                 moveMouse(mc, mc.getWindow().getGuiScaledWidth() / 2 - 47, 32);
                 SmokeVersion.click(mc);

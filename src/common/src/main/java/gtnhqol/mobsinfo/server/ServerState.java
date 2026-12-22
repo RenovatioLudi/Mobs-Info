@@ -186,7 +186,7 @@ public final class ServerState {
             data.mobs.forEach(m -> set.add(m.id));
             return done(ctx.getSource(), p);
         }));
-        player.then(Commands.literal("unlock").then(mobArgument().executes(ctx -> {
+        player.then(Commands.literal("unlock").executes(ctx -> hiddenUsage(ctx.getSource())).then(mobArgument().executes(ctx -> {
             ServerPlayer p = EntityArgument.getPlayer(ctx, "player");
             String mob = StringArgumentType.getString(ctx, "mob");
             if (data.mobs.stream().noneMatch(m -> m.id.equals(mob))) {
@@ -196,7 +196,7 @@ public final class ServerState {
             KILLED.computeIfAbsent(p.getUUID(), u -> new LinkedHashSet<>()).add(mob);
             return done(ctx.getSource(), p);
         })));
-        player.then(Commands.literal("lock").then(mobArgument().executes(ctx -> {
+        player.then(Commands.literal("lock").executes(ctx -> hiddenUsage(ctx.getSource())).then(mobArgument().executes(ctx -> {
             ServerPlayer p = EntityArgument.getPlayer(ctx, "player");
             Set<String> set = KILLED.get(p.getUUID());
             if (set == null || !set.remove(StringArgumentType.getString(ctx, "mob"))) {

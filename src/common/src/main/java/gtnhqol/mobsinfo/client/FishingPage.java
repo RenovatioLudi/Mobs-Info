@@ -1,6 +1,7 @@
 package gtnhqol.mobsinfo.client;
 
 import gtnhqol.mobsinfo.MobsInfo;
+import gtnhqol.mobsinfo.data.Stacks;
 import gtnhqol.mobsinfo.data.SyncData;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,7 +39,7 @@ public final class FishingPage {
                 SyncData.Fish f = in.get(i);
                 var item = BuiltInRegistries.ITEM.getOptional(MobsInfo.parse(f.item)).orElse(null);
                 if (item == null) continue;
-                cells.add(new Cell(new ItemStack(item, f.count), 7 + (i % PER_ROW) * STEP_X,
+                cells.add(new Cell(Stacks.of(item, f.count, f.potion), 7 + (i % PER_ROW) * STEP_X,
                         y + 12 + (i / PER_ROW) * STEP_Y, f.chance, f));
             }
             y += NEXT + (rows - 1) * STEP_Y;
