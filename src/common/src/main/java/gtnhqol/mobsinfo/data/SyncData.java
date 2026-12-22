@@ -36,6 +36,8 @@ public final class SyncData {
         public double chance;
         public int enchant = -1;
         public boolean damage;
+        /** Extra tooltip lines: conditions the analysis could not evaluate. */
+        public final List<String> notes = new ArrayList<>();
         /** Remaining durability range (0 to 1) of a damaged stack; -1 for GTNH's equipment range. */
         public float damageMin = -1, damageMax = -1;
     }
@@ -140,6 +142,8 @@ public final class SyncData {
             out.writeBoolean(f.damage);
             out.writeFloat(f.damageMin);
             out.writeFloat(f.damageMax);
+            out.writeInt(f.notes.size());
+            for (String note : f.notes) out.writeUTF(note);
         }
         out.writeInt(villagers.size());
         for (Villager v : villagers) {
@@ -177,6 +181,8 @@ public final class SyncData {
             f.damage = in.readBoolean();
             f.damageMin = in.readFloat();
             f.damageMax = in.readFloat();
+            int notes = in.readInt();
+            for (int k = 0; k < notes; k++) f.notes.add(in.readUTF());
             fishing.add(f);
         }
         n = in.readInt();

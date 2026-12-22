@@ -44,7 +44,7 @@ public final class MobCategory implements IRecipeCategory<MobPage> {
     private final IDrawable icon;
 
     public MobCategory(IGuiHelper helper) {
-        this.icon = helper.createDrawableItemStack(new ItemStack(Items.IRON_SWORD));
+        this.icon = helper.createDrawableItemStack(new ItemStack(Items.DIAMOND_SWORD));
     }
 
     //#if >=26.1.2

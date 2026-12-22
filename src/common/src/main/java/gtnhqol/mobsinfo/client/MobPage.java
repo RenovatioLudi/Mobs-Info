@@ -233,6 +233,12 @@ public final class MobPage implements Zoom.Target {
         return Float.toString(f);
     }
 
+    /** A condition note's text. */
+    public static String note(String key) {
+        return net.minecraft.locale.Language.getInstance().has(key) ? I18n.get(key)
+                : I18n.get("mobsinfo.note.unknown", key.replace("mobsinfo.note.", ""));
+    }
+
     /** The lines under an item's own tooltip (MobPositionedStack's extraTooltip). */
     public List<String> dropTooltip(SyncData.Drop d) {
         List<String> out = new ArrayList<>();
@@ -242,7 +248,7 @@ public final class MobPage implements Zoom.Target {
         for (String n : d.notes) if (n.startsWith("mobsinfo.extras.")) out.add("\u00a7r" + I18n.get(n));
         if (d.lootable) out.add("\u00a7r" + I18n.get("mobsinfo.mobhandler.lootable"));
         if (d.playerOnly) out.add("\u00a7r" + I18n.get("mobsinfo.mobhandler.player_only"));
-        for (String n : d.notes) if (!n.startsWith("mobsinfo.extras.")) out.add(net.minecraft.locale.Language.getInstance().has(n) ? I18n.get(n) : I18n.get("mobsinfo.note.unknown", n.replace("mobsinfo.note.", "")));
+        for (String n : d.notes) if (!n.startsWith("mobsinfo.extras.")) out.add(note(n));
         out.add("\u00a7r" + I18n.get("mobsinfo.mobhandler.average_reminder"));
         return out;
     }
