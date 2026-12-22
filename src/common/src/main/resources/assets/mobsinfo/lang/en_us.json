@@ -66,6 +66,7 @@
   "mobsinfo.mobhandler.chance_low": "Chance: <0.01%",
   "mobsinfo.note.unknown": "Depends on a condition that could not be worked out: %s",
   "mobsinfo.note.entity_properties": "Depends on the state of the mob",
+  "mobsinfo.note.killer": "Depends on what killed the mob",
   "mobsinfo.note.match_tool": "Depends on the weapon used",
   "mobsinfo.note.damage_source_properties": "Depends on how the mob was killed",
   "mobsinfo.note.location_check": "Depends on where the mob was killed",

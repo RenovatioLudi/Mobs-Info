@@ -13,7 +13,7 @@ The server works the drops out from the loot tables and the mobs' drop code, so 
 server side shows no pages. Single player needs no extra setup.
 
 Hidden mode (`HiddenMode=true` in `config/mobsinfo.properties`) locks a mob's page until you have killed one.
-`/mobsinfo` (or `/mi`) has `help`, `config reload` and, for operators, `hidden <player> unlock|lock|reset|unlockall [mob]`.
+`/mobsinfo` (or `/mi`) has `help` and, for operators, `config reload` and `hidden <player> unlock|lock|reset|unlockall [mob]`.
 
 ## What is not the same as GTNH
 - Drops come from the loot tables, split into Normal and Rare at 5 %. Drops that another mod adds in code are found

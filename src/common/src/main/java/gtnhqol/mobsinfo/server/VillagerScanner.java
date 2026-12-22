@@ -64,7 +64,16 @@ public final class VillagerScanner {
         Map<String, SyncData.Trade> seen = new LinkedHashMap<>();
         Map<String, Integer> counts = new LinkedHashMap<>();
         int total = 0;
+        // some trades depend on where the villager is from (the fisherman buys its own kind of boat), so the rolls
+        // take every villager type in turn
+        var types = BuiltInRegistries.VILLAGER_TYPE.stream().toList();
         for (int i = 0; i < samples; i++) {
+            var type = types.get(i % types.size());
+            //#if >=26.1.2
+            villager.setVillagerData(villager.getVillagerData().withType(BuiltInRegistries.VILLAGER_TYPE.wrapAsHolder(type)));
+            //#else
+            villager.setVillagerData(villager.getVillagerData().setType(type));
+            //#endif
             villager.setOffers(null);
             Map<String, Boolean> inThisVillager = new LinkedHashMap<>();
             for (MerchantOffer offer : villager.getOffers()) {
