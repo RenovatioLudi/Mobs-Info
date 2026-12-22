@@ -109,8 +109,10 @@ public final class FishingCategory implements IRecipeCategory<FishingPage> {
         for (FishingPage.Cell c : page.cells) {
             builder.addSlot(RecipeIngredientRole.OUTPUT, c.x(), c.y())
                     .addItemStack(c.stack())
-                    .addRichTooltipCallback((view, tooltip) ->
-                            tooltip.add(Component.literal(I18n.get("mobsinfo.mobhandlerfishing.tooltip_chance", gtnhqol.mobsinfo.client.Gfx.dec(c.chance() * 100d, 4)))));
+                    .addRichTooltipCallback((view, tooltip) -> {
+                        tooltip.add(Component.literal(I18n.get("mobsinfo.mobhandlerfishing.tooltip_chance", gtnhqol.mobsinfo.client.Gfx.dec(c.chance() * 100d, 4))));
+                        for (String note : c.fish().notes) tooltip.add(Component.literal(gtnhqol.mobsinfo.client.MobPage.note(note)));
+                    });
         }
     }
 

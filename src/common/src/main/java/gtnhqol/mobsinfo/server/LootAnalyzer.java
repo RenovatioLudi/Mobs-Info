@@ -250,8 +250,9 @@ public final class LootAnalyzer {
                 double before = leaf.count;
                 switch (type) {
                     case "set_count" -> {
-                        double m = mean(f.get("count"), 1);
                         boolean add = f.has("add") && f.get("add").getAsBoolean();
+                        // a roll below zero gives no items, so average the rolls after clamping them
+                        double m = add ? mean(f.get("count"), 1) : positiveMean(f.get("count"), 1);
                         double now = add ? leaf.count + m : m;
                         leaf.count = before + (now - before) * p;
                     }
@@ -347,6 +348,21 @@ public final class LootAnalyzer {
     }
 
     // ---- JSON helpers ----
+
+    /** The average of max(0, n) over the whole numbers a uniform provider rolls; other providers as {@link #mean}. */
+    static double positiveMean(JsonElement e, double def) {
+        if (e != null && e.isJsonObject() && bare(string(e.getAsJsonObject(), "type", "uniform")).equals("uniform")
+                && e.getAsJsonObject().has("min")) {
+            long min = Math.round(mean(e.getAsJsonObject().get("min"), 0));
+            long max = Math.round(mean(e.getAsJsonObject().get("max"), 0));
+            if (min < 0 && max >= min) {
+                double sum = 0;
+                for (long n = min; n <= max; n++) sum += Math.max(0, n);
+                return sum / (max - min + 1);
+            }
+        }
+        return Math.max(0, mean(e, def));
+    }
 
     /** The average of a number provider (a number or an object with a type). */
     static double mean(JsonElement e, double def) {

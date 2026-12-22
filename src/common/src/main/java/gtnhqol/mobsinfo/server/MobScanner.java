@@ -119,6 +119,7 @@ public final class MobScanner {
                 f.damage = it.damage;
                 f.damageMin = it.damageMin;
                 f.damageMax = it.damageMax;
+                f.notes.addAll(it.notes);
                 data.fishing.add(f);
             }
         }

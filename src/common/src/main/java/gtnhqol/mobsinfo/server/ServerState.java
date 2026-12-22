@@ -147,6 +147,13 @@ public final class ServerState {
             ctx.getSource().sendFailure(Component.translatable("mobsinfo.commandhandler.generic_help"));
             return 0;
         });
+        // GTNH's CommandHandler answers a word it does not know itself
+        root.then(Commands.argument("option", StringArgumentType.greedyString()).executes(ctx -> {
+            ctx.getSource().sendFailure(Component.translatable("mobsinfo.commandhandler.cant_find",
+                    StringArgumentType.getString(ctx, "option").split(" ")[0]));
+            ctx.getSource().sendFailure(Component.translatable("mobsinfo.commandhandler.generic_help"));
+            return 0;
+        }));
         root.then(Commands.literal("help").executes(ctx -> {
             ctx.getSource().sendSuccess(() -> Component.translatable("mobsinfo.command.help.possible_commands"), false);
             for (String usage : new String[] {"help", "config reload",
@@ -155,14 +162,19 @@ public final class ServerState {
             }
             return 1;
         }));
-        root.then(Commands.literal("config").requires(ServerState::owner).then(Commands.literal("reload").executes(ctx -> {
-            reload();
-            ctx.getSource().sendSuccess(
-                    () -> Component.translatable("mobsinfo.command.config.success").withStyle(ChatFormatting.GREEN), false);
-            return 1;
-        })));
+        root.then(Commands.literal("config").requires(ServerState::owner).executes(ctx -> invalidOption(ctx.getSource()))
+                .then(Commands.argument("option", StringArgumentType.greedyString())
+                        .executes(ctx -> invalidOption(ctx.getSource())))
+                .then(Commands.literal("reload").executes(ctx -> {
+                    reload();
+                    ctx.getSource().sendSuccess(
+                            () -> Component.translatable("mobsinfo.command.config.success").withStyle(ChatFormatting.GREEN),
+                            false);
+                    return 1;
+                })));
         RequiredArgumentBuilder<CommandSourceStack, net.minecraft.commands.arguments.selector.EntitySelector> player =
                 Commands.argument("player", EntityArgument.player());
+        player.executes(ctx -> hiddenUsage(ctx.getSource()));
         player.then(Commands.literal("reset").executes(ctx -> {
             ServerPlayer p = EntityArgument.getPlayer(ctx, "player");
             KILLED.remove(p.getUUID());
@@ -196,12 +208,25 @@ public final class ServerState {
         //#if >=26.1.2
         root.then(Commands.literal("hidden")
                 .requires(src -> src.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_OWNER))
+                .executes(ctx -> hiddenUsage(ctx.getSource()))
                 .then(player));
         //#else
-        root.then(Commands.literal("hidden").requires(src -> src.hasPermission(4)).then(player));
+        root.then(Commands.literal("hidden").requires(src -> src.hasPermission(4))
+                .executes(ctx -> hiddenUsage(ctx.getSource())).then(player));
         //#endif
         LiteralCommandNode<CommandSourceStack> node = dispatcher.register(root);
         dispatcher.register(Commands.literal("mi").executes(root.getCommand()).redirect(node));
+    }
+
+    private static int invalidOption(CommandSourceStack source) {
+        source.sendFailure(Component.translatable("mobsinfo.command.config.invalid_option"));
+        return 0;
+    }
+
+    private static int hiddenUsage(CommandSourceStack source) {
+        source.sendFailure(Component.translatable("mobsinfo.command.hidden.invalid",
+                "/mobsinfo hidden <player> <unlock/lock/reset/unlockall> [mob name]"));
+        return 0;
     }
 
     private static boolean owner(CommandSourceStack src) {

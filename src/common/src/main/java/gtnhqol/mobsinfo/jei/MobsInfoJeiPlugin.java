@@ -51,7 +51,13 @@ public final class MobsInfoJeiPlugin implements IModPlugin {
 
     @Override
     public void registerRecipeCatalysts(mezz.jei.api.registration.IRecipeCatalystRegistration registration) {
-        // GTNH: a fishing rod as an ingredient (U) opens the Fishing page (MobHandlerFishing.loadUsageRecipes)
+        // GTNH's catalysts (IMCForNEI): U on one of these opens the category's whole list
+        registration.addRecipeCatalyst(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD),
+                MobCategory.TYPE);
+        registration.addRecipeCatalyst(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.EMERALD),
+                VillagerCategory.TYPE);
+        registration.addRecipeCatalyst(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.VILLAGER_SPAWN_EGG),
+                VillagerCategory.TYPE);
         registration.addRecipeCatalyst(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.FISHING_ROD),
                 FishingCategory.TYPE);
     }

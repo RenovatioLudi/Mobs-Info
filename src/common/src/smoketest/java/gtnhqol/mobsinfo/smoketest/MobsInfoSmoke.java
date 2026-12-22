@@ -1,5 +1,7 @@
 package gtnhqol.mobsinfo.smoketest;
 
+import gtnhqol.mobsinfo.MobsInfo;
+import net.minecraft.core.registries.BuiltInRegistries;
 import com.mojang.blaze3d.platform.Window;
 import gtnhqol.mobsinfo.client.ClientState;
 import gtnhqol.mobsinfo.client.MobPage;
@@ -39,7 +41,6 @@ public final class MobsInfoSmoke {
     private int waitTicks, menuTicks, errors, passes, fails;
     private boolean started, waitingForWorld;
     private String section = "";
-    private Runnable unhide = () -> {};
     private double lastX = -1, lastY = -1;
 
     public MobsInfoSmoke() {
@@ -123,11 +124,6 @@ public final class MobsInfoSmoke {
                 report("gui scale " + w.getGuiScale() + " (" + w.getGuiScaledWidth() + "x" + w.getGuiScaledHeight() + ")");
             }
             case "move" -> moveMouse(mc, Double.parseDouble(a[1]), Double.parseDouble(a[2])); // move <gui x> <gui y>
-            case "unhide" -> { // the pages hidden by "page" come back
-                unhide.run();
-                unhide = () -> {};
-                report("unhidden");
-            }
             case "click" -> { // click: left click where the mouse is, through the game's mouse handler
                 SmokeVersion.click(mc);
                 waitTicks = 10;
@@ -193,27 +189,23 @@ public final class MobsInfoSmoke {
             check("category " + cat + " is registered", false, "none");
             return;
         }
-        // NEI Rewrite shows a whole category for showRecipes, so the other pages are hidden (in both viewers)
-        var manager = rt.getRecipeManager();
         var type = category.getRecipeType();
-        unhide.run();
-        unhide = () -> {};
-        if (!a[1].equals("fishing")) {
-            Object page = null;
-            var others = new java.util.ArrayList<Object>();
-            for (Object r : manager.createRecipeLookup(type).get().toList()) {
-                String id = r instanceof MobPage m ? m.mob.id : r instanceof VillagerPage v ? v.villager.profession : "";
-                if (id.equals(a[2])) page = r;
-                else others.add(r);
-            }
-            if (page == null) {
-                check("page " + a[1] + " " + a[2] + " exists", false, "none");
+        if (a[1].equals("fishing")) {
+            rt.getRecipesGui().showTypes(List.of(type));
+        } else {
+            // NEI Rewrite shows a whole category for showTypes, so a page is opened by a lookup only it answers:
+            // a mob's spawn egg, or for a villager the item given as the last argument (something only it trades)
+            String item = a.length > 3 ? a[3] : a[2] + "_spawn_egg";
+            var stack = BuiltInRegistries.ITEM.getOptional(MobsInfo.parse(item)).map(net.minecraft.world.item.ItemStack::new);
+            if (stack.isEmpty()) {
+                check("item " + item + " exists", false, "none");
                 return;
             }
-            manager.hideRecipes(type, others);
-            unhide = () -> manager.unhideRecipes(type, others);
+            var role = a[1].equals("mob") ? mezz.jei.api.recipe.RecipeIngredientRole.INPUT
+                    : mezz.jei.api.recipe.RecipeIngredientRole.OUTPUT;
+            rt.getRecipesGui().show(rt.getJeiHelpers().getFocusFactory()
+                    .createFocus(role, mezz.jei.api.constants.VanillaTypes.ITEM_STACK, stack.get()));
         }
-        rt.getRecipesGui().showTypes(List.of(type));
         waitTicks = 30;
         report("opened page " + String.join(" ", a));
     }
