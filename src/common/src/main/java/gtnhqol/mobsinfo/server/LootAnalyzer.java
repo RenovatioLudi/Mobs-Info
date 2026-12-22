@@ -97,6 +97,7 @@ public final class LootAnalyzer {
     }
 
     public List<Item> analyze(JsonObject table) {
+        oldNames(table);
         Map<String, Item> items = new LinkedHashMap<>();
         run(table, new Ctx(0, true, true), items, 0);
         run(table, new Ctx(0, false, false), items, 1);
@@ -219,7 +220,7 @@ public final class LootAnalyzer {
                     base.item = fullId(string(entry, "name", "minecraft:air"));
                 } else if (type.equals("loot_table")) {
                     JsonElement v = entry.has("value") ? entry.get("value") : entry.get("name");
-                    base.sub = v != null && v.isJsonPrimitive() ? resolver.table(fullId(v.getAsString())) : null;
+                    base.sub = v != null && v.isJsonPrimitive() ? oldNames(resolver.table(fullId(v.getAsString()))) : null;
                 } else if (type.equals("tag")) {
                     List<String> members = resolver.tag(fullId(string(entry, "name", "")));
                     boolean expandTag = entry.has("expand") && entry.get("expand").getAsBoolean();
@@ -380,6 +381,52 @@ public final class LootAnalyzer {
     }
 
     // ---- JSON helpers ----
+
+    /**
+     * Rewrites a 26.3 table in the older spelling the analysis reads: "modifier" is "functions", a single "condition"
+     * is "conditions", and a function or condition names itself with its own key, not "type". Older tables pass as
+     * they are.
+     */
+    private static JsonObject oldNames(JsonObject table) {
+        if (table != null) rename(table);
+        return table;
+    }
+
+    private static void rename(JsonElement e) {
+        if (e.isJsonArray()) {
+            e.getAsJsonArray().forEach(LootAnalyzer::rename);
+            return;
+        }
+        if (!e.isJsonObject()) return;
+        JsonObject o = e.getAsJsonObject();
+        JsonElement modifier = o.get("modifier");
+        if (modifier != null && (modifier.isJsonObject() || modifier.isJsonArray())) {
+            o.remove("modifier");
+            o.add("functions", named(modifier, "function"));
+        }
+        JsonElement condition = o.get("condition");
+        if (condition != null && (condition.isJsonObject() || condition.isJsonArray())) {
+            o.remove("condition");
+            o.add("conditions", named(condition, "condition"));
+        }
+        JsonElement term = o.get("term");
+        if (term != null) named(term, "condition");
+        JsonElement terms = o.get("terms");
+        if (terms != null) named(terms, "condition");
+        for (Map.Entry<String, JsonElement> child : o.entrySet()) rename(child.getValue());
+    }
+
+    private static JsonArray named(JsonElement one, String key) {
+        JsonArray list = new JsonArray();
+        if (one.isJsonArray()) list = one.getAsJsonArray();
+        else list.add(one);
+        for (JsonElement e : list) {
+            if (e.isJsonObject() && !e.getAsJsonObject().has(key) && e.getAsJsonObject().has("type")) {
+                e.getAsJsonObject().addProperty(key, e.getAsJsonObject().get("type").getAsString());
+            }
+        }
+        return list;
+    }
 
     /** The average of max(0, n) over the whole numbers a uniform provider rolls; other providers as {@link #mean}. */
     static double positiveMean(JsonElement e, double def) {
