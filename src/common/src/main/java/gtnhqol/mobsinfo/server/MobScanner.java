@@ -77,7 +77,11 @@ public final class MobScanner {
             if (MobsInfoConfig.MOB_BLACKLIST.contains(id) || !type.canSummon()) continue;
             Entity entity;
             try {
-                //#if >=26.1.2
+                //#if >=26.2
+                // ignoring the spawn checks: on Peaceful they refuse every hostile mob
+                entity = type.create(server.overworld(),
+                        new net.minecraft.world.entity.EntitySpawnRequest(EntitySpawnReason.LOAD, true));
+                //#elif >=26.1.2
                 entity = type.create(server.overworld(), EntitySpawnReason.LOAD);
                 //#else
                 entity = type.create(server.overworld());

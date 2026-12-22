@@ -4,10 +4,16 @@ import gtnhqol.mobsinfo.MobsInfo;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+//#if >=26.1.2
+import net.minecraft.world.item.component.TypedEntityData;
+//#elif >=1.21.1
+import net.minecraft.world.item.component.CustomData;
+//#endif
 //#if >=1.21.1
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
@@ -37,6 +43,52 @@ public final class Stacks {
         stack.getOrCreateTag().putString("Potion", potion);
         //#endif
         return stack;
+    }
+
+    /** A spawner holding {@code mob}, the modern form of GTNH's spawner item whose damage value is the mob. */
+    public static ItemStack spawner(String mob) {
+        ItemStack stack = new ItemStack(Items.SPAWNER);
+        CompoundTag entity = new CompoundTag();
+        entity.putString("id", mob);
+        CompoundTag spawnData = new CompoundTag();
+        spawnData.put("entity", entity);
+        CompoundTag tag = new CompoundTag();
+        tag.put("SpawnData", spawnData);
+        //#if >=26.1.2
+        stack.set(DataComponents.BLOCK_ENTITY_DATA, TypedEntityData.of(spawnerType(), tag));
+        //#elif >=1.21.1
+        tag.putString("id", "minecraft:mob_spawner");
+        stack.set(DataComponents.BLOCK_ENTITY_DATA, CustomData.of(tag));
+        //#else
+        stack.getOrCreateTag().put("BlockEntityTag", tag);
+        //#endif
+        return stack;
+    }
+
+    //#if >=26.2
+    private static net.minecraft.world.level.block.entity.BlockEntityType<?> spawnerType() {
+        return net.minecraft.world.level.block.entity.BlockEntityTypes.MOB_SPAWNER;
+    }
+    //#elif >=26.1.2
+    private static net.minecraft.world.level.block.entity.BlockEntityType<?> spawnerType() {
+        return net.minecraft.world.level.block.entity.BlockEntityType.MOB_SPAWNER;
+    }
+    //#endif
+
+    /** The mob a spawner stack holds, or empty for a plain spawner. */
+    public static String spawnerMob(ItemStack stack) {
+        //#if >=26.1.2
+        var data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
+        if (data == null) return "";
+        return data.copyTagWithoutId().getCompoundOrEmpty("SpawnData").getCompoundOrEmpty("entity").getStringOr("id", "");
+        //#elif >=1.21.1
+        CustomData data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
+        if (data == null) return "";
+        return data.copyTag().getCompound("SpawnData").getCompound("entity").getString("id");
+        //#else
+        CompoundTag tag = stack.getTagElement("BlockEntityTag");
+        return tag == null ? "" : tag.getCompound("SpawnData").getCompound("entity").getString("id");
+        //#endif
     }
 
     /** The potion id of a stack, or empty. */

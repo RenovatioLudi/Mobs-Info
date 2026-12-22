@@ -5,12 +5,16 @@ import gtnhqol.mobsinfo.client.ClientState;
 import gtnhqol.mobsinfo.client.FishingPage;
 import gtnhqol.mobsinfo.client.MobPage;
 import gtnhqol.mobsinfo.client.VillagerPage;
+import gtnhqol.mobsinfo.data.Stacks;
 import java.util.ArrayList;
 import java.util.List;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
+import mezz.jei.api.ingredients.subtypes.ISubtypeInterpreter;
+import mezz.jei.api.ingredients.subtypes.UidContext;
 import mezz.jei.api.recipe.IRecipeManager;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
+import mezz.jei.api.registration.ISubtypeRegistration;
 import mezz.jei.api.runtime.IJeiRuntime;
 //#if >=26.1.2
 import net.minecraft.resources.Identifier;
@@ -42,6 +46,25 @@ public final class MobsInfoJeiPlugin implements IModPlugin {
         return MobsInfo.id("pages");
     }
     //#endif
+
+    /** A spawner's mob tells spawners apart, so that U on one shows that mob's page, and a plain one shows nothing. */
+    @Override
+    public void registerItemSubtypes(ISubtypeRegistration registration) {
+        registration.registerSubtypeInterpreter(net.minecraft.world.item.Items.SPAWNER, new ISubtypeInterpreter<>() {
+            @Override
+            public Object getSubtypeData(net.minecraft.world.item.ItemStack stack, UidContext context) {
+                String mob = Stacks.spawnerMob(stack);
+                return mob.isEmpty() ? null : mob;
+            }
+            //#if <=1.21.1
+
+            @Override
+            public String getLegacyStringSubtypeInfo(net.minecraft.world.item.ItemStack stack, UidContext context) {
+                return Stacks.spawnerMob(stack);
+            }
+            //#endif
+        });
+    }
 
     @Override
     public void registerCategories(IRecipeCategoryRegistration registration) {

@@ -179,7 +179,7 @@ public final class MobsInfoSmoke {
             case "expect" -> { // expect <probe> <value>
                 String got = probe(a);
                 // the expected value is everything after the probe and its arguments ("drop" takes two)
-                String want = String.join(" ", java.util.Arrays.copyOfRange(a, a[1].equals("drop") ? 4 : a[1].equals("health") || a[1].equals("fishdrop") || a[1].equals("entity") ? 3 : 2, a.length));
+                String want = String.join(" ", java.util.Arrays.copyOfRange(a, a[1].equals("drop") ? 4 : a[1].equals("health") || a[1].equals("fishdrop") || a[1].equals("entity") || a[1].equals("spawneruses") || a[1].equals("preview") ? 3 : 2, a.length));
                 check(line + " (" + want + ")", got.equals(want), got);
             }
             case "print" -> report("PROBE " + line.substring(6) + " = " + probe(a));
@@ -268,6 +268,20 @@ public final class MobsInfoSmoke {
                                 books.get(books.size() - 1))))
                         .get().count());
             }
+            case "spawneruses" -> { // spawneruses <mob id|plain>: mob pages a usage lookup of that spawner finds
+                var rt = SmokeJei.runtime;
+                var spawner = a[2].equals("plain")
+                        ? new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SPAWNER)
+                        : gtnhqol.mobsinfo.data.Stacks.spawner(a[2]);
+                yield String.valueOf(rt.getRecipeManager().createRecipeLookup(gtnhqol.mobsinfo.jei.MobCategory.TYPE)
+                        .limitFocus(java.util.List.of(rt.getJeiHelpers().getFocusFactory().createFocus(
+                                mezz.jei.api.recipe.RecipeIngredientRole.INPUT,
+                                mezz.jei.api.constants.VanillaTypes.ITEM_STACK, spawner)))
+                        .get().count());
+            }
+            case "preview" -> String.valueOf(ClientState.buildMobPages().stream() // preview <mob id>: is it drawable
+                    .anyMatch(p -> String.valueOf(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE
+                            .getKey(p.type)).equals(a[2]) && p.entity() != null));
             case "fish" -> String.valueOf(ClientState.sync.fishing.size());
             case "screen" -> SmokeVersion.screen(Minecraft.getInstance()) == null ? "none"
                     : SmokeVersion.screen(Minecraft.getInstance()).getClass().getSimpleName();

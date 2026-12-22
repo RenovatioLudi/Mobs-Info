@@ -90,7 +90,8 @@ public final class MobCategory implements IRecipeCategory<MobPage> {
         net.minecraft.world.item.SpawnEggItem egg = net.minecraft.world.item.SpawnEggItem.byId(page.type);
         if (egg != null) spawners.add(new ItemStack(egg));
         //#endif
-        spawners.add(new ItemStack(net.minecraft.world.item.Items.SPAWNER));
+        spawners.add(gtnhqol.mobsinfo.data.Stacks.spawner(
+                String.valueOf(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(page.type))));
         builder.addSlot(RecipeIngredientRole.INPUT, 38, 44).addItemStacks(spawners);
         for (MobPage.Cell c : page.cells) {
             builder.addSlot(RecipeIngredientRole.OUTPUT, c.x(), c.y())
