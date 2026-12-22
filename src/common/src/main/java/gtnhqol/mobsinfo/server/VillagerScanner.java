@@ -71,7 +71,7 @@ public final class VillagerScanner {
                 String key = key(a) + "|" + key(b) + "|" + key(r);
                 total++;
                 if (inThisVillager.put(key, true) == null) counts.merge(key, 1, Integer::sum);
-                seen.computeIfAbsent(key, k -> {
+                SyncData.Trade trade = seen.computeIfAbsent(key, k -> {
                     SyncData.Trade t = new SyncData.Trade();
                     t.level = level;
                     t.in1 = key(a);
@@ -82,6 +82,12 @@ public final class VillagerScanner {
                     t.outCount = r.getCount();
                     return t;
                 });
+                trade.in1Sizes.add(a.getCount());
+                if (!b.isEmpty()) trade.in2Sizes.add(b.getCount());
+                trade.outSizes.add(r.getCount());
+                trade.in1Enchanted |= enchanted(a);
+                trade.in2Enchanted |= enchanted(b);
+                trade.outEnchanted |= enchanted(r);
             }
         }
         for (Map.Entry<String, SyncData.Trade> e : seen.entrySet()) {
@@ -92,6 +98,10 @@ public final class VillagerScanner {
             out.trades.add(t);
         }
         villager.discard();
+    }
+
+    private static boolean enchanted(ItemStack s) {
+        return !s.isEmpty() && (s.isEnchanted() || s.is(net.minecraft.world.item.Items.ENCHANTED_BOOK));
     }
 
     private static String key(ItemStack s) {

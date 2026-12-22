@@ -47,5 +47,8 @@
   "mobsinfo.command.hidden.invalid_mob": "§cНедопустимое имя моба!",
   "mobsinfo.command.hidden.lock_error": "§cМоб не разблокирован для игрока или неверное имя!",
   "mobsinfo.command.hidden.success": "§aУспех!",
-  "mobsinfo.command.hidden.invalid": "§cНедопустимые параметры! Правильное использование: %s"
+  "mobsinfo.command.hidden.invalid": "§cНедопустимые параметры! Правильное использование: %s",
+  "mobsinfo.extras.minecraft_slime": "Выпадает только тогда, когда слизень имеет малый размер",
+  "mobsinfo.extras.minecraft_magma_cube": "Выпадает только тогда, когда адский слизень НЕ имеет малый размер",
+  "mobsinfo.recipes": "Рецепты"
 }

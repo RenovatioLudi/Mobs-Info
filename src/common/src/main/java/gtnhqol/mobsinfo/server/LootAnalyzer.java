@@ -41,6 +41,8 @@ public final class LootAnalyzer {
         /** Enchantment power when the stack is randomly enchanted, else -1. */
         public int enchant = -1;
         public boolean damage;
+        /** Remaining durability range of a randomly damaged stack (0 to 1), or -1 when the table gives none. */
+        public float damageMin = -1, damageMax = -1;
         public final Set<String> notes = new LinkedHashSet<>();
 
         Item(String id) {
@@ -65,6 +67,7 @@ public final class LootAnalyzer {
         double prob;
         int enchant = -1;
         boolean damage;
+        float damageMin = -1, damageMax = -1;
         final Set<String> notes = new LinkedHashSet<>();
     }
 
@@ -76,6 +79,7 @@ public final class LootAnalyzer {
         double count = 1;
         int enchant = -1;
         boolean damage;
+        float damageMin = -1, damageMax = -1;
         final Set<String> notes = new LinkedHashSet<>();
     }
 
@@ -107,6 +111,10 @@ public final class LootAnalyzer {
             else it.looting3 = a.expected;
             if (a.enchant >= 0) it.enchant = a.enchant;
             it.damage |= a.damage;
+            if (a.damageMin >= 0) {
+                it.damageMin = a.damageMin;
+                it.damageMax = a.damageMax;
+            }
             if (slot == 0) it.notes.addAll(a.notes);
         }
     }
@@ -147,6 +155,10 @@ public final class LootAnalyzer {
                 a.prob += k;
                 if (l.enchant >= 0) a.enchant = l.enchant;
                 a.damage |= l.damage;
+                if (l.damageMin >= 0) {
+                    a.damageMin = l.damageMin;
+                    a.damageMax = l.damageMax;
+                }
                 if (ctx.collectNotes) {
                     a.notes.addAll(notes);
                     a.notes.addAll(l.notes);
@@ -251,7 +263,16 @@ public final class LootAnalyzer {
                     }
                     case "enchant_with_levels" -> leaf.enchant = (int) Math.max(1, mean(f.get("levels"), 20));
                     case "enchant_randomly" -> leaf.enchant = 20;
-                    case "set_damage" -> leaf.damage = true;
+                    case "set_damage" -> {
+                        leaf.damage = true;
+                        JsonElement d = f.get("damage");
+                        if (d != null && d.isJsonPrimitive()) {
+                            leaf.damageMin = leaf.damageMax = d.getAsFloat();
+                        } else if (d != null && d.isJsonObject()) {
+                            leaf.damageMin = (float) mean(d.getAsJsonObject().get("min"), 0);
+                            leaf.damageMax = (float) mean(d.getAsJsonObject().get("max"), 1);
+                        }
+                    }
                     default -> {
                     }
                 }
@@ -290,7 +311,13 @@ public final class LootAnalyzer {
                 return ctx.player ? 1 : 0;
             case "inverted": {
                 JsonElement t = c.get("term");
-                return t != null && t.isJsonObject() ? 1 - condition(t.getAsJsonObject(), ctx, new LinkedHashSet<>()) : 1;
+                if (t == null || !t.isJsonObject()) return 1;
+                Set<String> inner = new LinkedHashSet<>();
+                double q = condition(t.getAsJsonObject(), new Ctx(ctx.looting, ctx.player, true), inner);
+                // "not <something unknown>" is as unknown as the thing itself: it counts, with the same note
+                if (inner.isEmpty()) return 1 - q;
+                if (ctx.collectNotes) notes.addAll(inner);
+                return 1;
             }
             case "any_of": {
                 double none = 1;

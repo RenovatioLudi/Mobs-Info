@@ -51,6 +51,12 @@ public final class FabricClient implements ClientModInitializer {
         });
         ScreenEvents.BEFORE_INIT.register((mc, screen, w, h) -> ScreenMouseEvents.allowMouseScroll(screen)
                 .register((s, mx, my, horizontal, vertical) -> !gtnhqol.mobsinfo.client.Zoom.scroll(vertical)));
+        ScreenEvents.BEFORE_INIT.register((mc, screen, w, h) -> ScreenMouseEvents.allowMouseClick(screen)
+        //#if >=26.1.2
+                .register((s, click) -> !gtnhqol.mobsinfo.client.SwordClick.click(click.button())));
+        //#else
+                .register((s, mx, my, button) -> !gtnhqol.mobsinfo.client.SwordClick.click(button)));
+        //#endif
         ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> ClientState.disconnected());
     }
 }

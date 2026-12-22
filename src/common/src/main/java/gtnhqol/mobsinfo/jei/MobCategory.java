@@ -10,6 +10,9 @@ import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.builder.ITooltipBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
+import mezz.jei.api.gui.widgets.IRecipeExtrasBuilder;
+import gtnhqol.mobsinfo.client.SwordClick;
+import gtnhqol.mobsinfo.client.Variants;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeIngredientRole;
@@ -98,6 +101,37 @@ public final class MobCategory implements IRecipeCategory<MobPage> {
         }
     }
 
+    @Override
+    public void onDisplayedIngredientsUpdate(MobPage page, java.util.List<mezz.jei.api.gui.ingredient.IRecipeSlotDrawable> slots,
+            IFocusGroup focuses) {
+        CycleWidget.restore(slots);
+    }
+
+    @Override
+    public void createRecipeExtras(IRecipeExtrasBuilder builder, MobPage page, IFocusGroup focuses) {
+        if (!page.unlocked) return;
+        CycleWidget widget = new CycleWidget();
+        widget.shiftDown(() -> page.shiftDown);
+        // the spawn egg slot changes between egg and spawner on GTNH's clock
+        var inputs = builder.getRecipeSlots().getSlots(RecipeIngredientRole.INPUT);
+        if (!inputs.isEmpty()) {
+            java.util.List<ItemStack> spawners = inputs.get(0).getItemStacks().toList();
+            int[] next = {0};
+            if (spawners.size() > 1) widget.cycle(inputs.get(0), () -> spawners.get(next[0]++ % spawners.size()));
+        }
+        var outputs = builder.getRecipeSlots().getSlots(RecipeIngredientRole.OUTPUT);
+        for (int i = 0; i < outputs.size() && i < page.cells.size(); i++) {
+            MobPage.Cell c = page.cells.get(i);
+            widget.move(outputs.get(i), c.x(), c.y());
+            var d = c.drop();
+            if (d.enchant >= 0 || d.randomDamage) {
+                widget.cycle(outputs.get(i), () -> Variants.roll(c.stack(), d.enchant, d.randomDamage, d.damageMin,
+                        d.damageMax, java.util.List.of()));
+            }
+        }
+        builder.addWidget(widget);
+    }
+
     //#if >=26.1.2
     @Override
     public void draw(MobPage page, IRecipeSlotsView view, GuiGraphicsExtractor g, double mouseX, double mouseY) {
@@ -117,16 +151,18 @@ public final class MobCategory implements IRecipeCategory<MobPage> {
     //#endif
         Gfx.blit(g, Gfx.MOB_TEX, 0, 0, 0, 0, MobPage.WIDTH, 105);
         MobPage.TextLayout text = Gfx.shift() ? page.shifted : page.plain;
+        SwordClick.check(mouseX, mouseY);
+        int dy = Gfx.shift() ? page.shiftDown : 0;
         if (!page.unlocked) {
             Gfx.push(g, 20, 20, 4);
             Gfx.text(g, "?", 0, 0, MobPage.COLOR_DEFAULT);
             Gfx.pop(g);
         } else {
             for (int y : page.stripYs) {
-                Gfx.blit(g, Gfx.MOB_TEX, 6, y, 0, 192, 144, 18);
+                Gfx.blit(g, Gfx.MOB_TEX, 6, y + dy, 0, 192, 144, 18);
                 boolean first = false;
                 for (MobPage.Line t : page.titles) first |= t.y() + 11 == y;
-                if (!first) Gfx.blit(g, Gfx.MOB_TEX, 6, y - 1, 0, 193, 144, 2);
+                if (!first) Gfx.blit(g, Gfx.MOB_TEX, 6, y - 1 + dy, 0, 193, 144, 2);
             }
             gtnhqol.mobsinfo.client.Zoom.check(page, mouseX, mouseY);
             var entity = page.entity();
@@ -134,16 +170,17 @@ public final class MobCategory implements IRecipeCategory<MobPage> {
                 try {
                     EntityPreview.draw(g, entity, page.zoom(), mouseX, mouseY);
                 } catch (RuntimeException | LinkageError e) {
-                    if (page.previewFailed++ == 0) MobsInfo.LOGGER.warn("Mobs Info could not draw {}", page.mob.id, e);
+                    if (page.previewFailed++ == 0 && gtnhqol.mobsinfo.MobsInfoConfig.SHOW_RENDER_ERRORS) MobsInfo.LOGGER.warn("Mobs Info could not draw {}", page.mob.id, e);
                 }
             }
-            for (MobPage.Line t : page.titles) Gfx.text(g, t.text(), t.x(), t.y(), t.color());
+            for (MobPage.Line t : page.titles) Gfx.text(g, t.text(), t.x(), t.y() + dy, t.color());
         }
         for (MobPage.Line t : text.lines) Gfx.text(g, t.text(), t.x(), t.y(), t.color());
     }
 
     @Override
     public void getTooltip(ITooltipBuilder tooltip, MobPage page, IRecipeSlotsView view, double mx, double my) {
+        if (SwordClick.inside(mx, my)) tooltip.add(Component.literal(I18n.get("mobsinfo.recipes")));
         if (mx >= 28 && mx < 36 && my >= 62 && my < 78) {
             tooltip.add(Component.literal(I18n.get("mobsinfo.mobhandler.extended_info")));
             for (int i = 1; i <= 5; i++) tooltip.add(Component.literal(I18n.get("mobsinfo.mobhandler.extended_info_" + i)));

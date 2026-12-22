@@ -56,6 +56,8 @@ public final class MobPage implements Zoom.Target {
     public final List<Integer> stripYs = new ArrayList<>();
     public final List<Line> titles = new ArrayList<>();
     public final int height;
+    /** How far the drops move down while Shift is held, when the Shift text is taller. */
+    public final int shiftDown;
     private LivingEntity entity;
     /** How many times drawing the mob failed; the category logs the first. */
     public int previewFailed;
@@ -80,7 +82,8 @@ public final class MobPage implements Zoom.Target {
         this.modName = ns.equals("minecraft") ? "Minecraft" : MobsInfo.modName.apply(ns);
         this.plain = text(allPlaces, false);
         this.shifted = text(allPlaces, true);
-        this.height = unlocked ? drops() : 105;
+        this.shiftDown = unlocked ? shifted.itemsYStart - plain.itemsYStart : 0;
+        this.height = unlocked ? drops() + Math.max(0, shiftDown) : 105;
     }
 
     public LivingEntity entity() {
@@ -235,9 +238,11 @@ public final class MobPage implements Zoom.Target {
         List<String> out = new ArrayList<>();
         double pct = d.chance / 100.0;
         out.add("\u00a7r" + (d.chance == 0 ? I18n.get("mobsinfo.mobhandler.chance_low") : I18n.get("mobsinfo.mobhandler.chance", Gfx.dec(pct, 2))));
+        // GTNH's chance modifier lines (the slime and magma cube size rule) come right under the chance
+        for (String n : d.notes) if (n.startsWith("mobsinfo.extras.")) out.add("\u00a7r" + I18n.get(n));
         if (d.lootable) out.add("\u00a7r" + I18n.get("mobsinfo.mobhandler.lootable"));
         if (d.playerOnly) out.add("\u00a7r" + I18n.get("mobsinfo.mobhandler.player_only"));
-        for (String n : d.notes) out.add(net.minecraft.locale.Language.getInstance().has(n) ? I18n.get(n) : I18n.get("mobsinfo.note.unknown", n.replace("mobsinfo.note.", "")));
+        for (String n : d.notes) if (!n.startsWith("mobsinfo.extras.")) out.add(net.minecraft.locale.Language.getInstance().has(n) ? I18n.get(n) : I18n.get("mobsinfo.note.unknown", n.replace("mobsinfo.note.", "")));
         out.add("\u00a7r" + I18n.get("mobsinfo.mobhandler.average_reminder"));
         return out;
     }
