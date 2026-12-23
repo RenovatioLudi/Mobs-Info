@@ -261,8 +261,8 @@ public final class MobPage implements Zoom.Target {
         List<String> out = new ArrayList<>();
         double pct = d.chance / 100.0;
         out.add("\u00a7r" + (d.chance == 0
-                // GTNH puts "<0.01%" into its translated chance line, in place of the number
-                ? String.format(Gfx.text("mobsinfo.mobhandler.chance").replace("%.2f", "%s"), "<0.01%")
+                // the translated chance line with "<0.01" for the number; the line brings its own percent sign
+                ? String.format(Gfx.text("mobsinfo.mobhandler.chance").replace("%.2f", "%s"), "<0.01")
                 : I18n.get("mobsinfo.mobhandler.chance", Gfx.dec(pct, 2))));
         // GTNH's chance modifier lines (the slime and magma cube size rule) come right under the chance
         for (String n : d.notes) if (n.startsWith("mobsinfo.extras.")) out.add("\u00a7r" + I18n.get(n));

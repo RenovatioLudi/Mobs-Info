@@ -28,11 +28,15 @@ public final class VillagerPage implements Zoom.Target {
     public final String name;
     public final String modName;
     public final List<Cell> cells = new ArrayList<>();
-    public final int height;
     /** The y of the first trade row. */
     public static final int TRADES_Y = 12 + 83;
-    /** Plain JEI has no scroll bar of its own: there the page shows this many trade rows and the wheel moves them. */
-    private final int visibleRows, rows;
+    /**
+     * The trade rows the screen has room for right now; {@link Integer#MAX_VALUE} where the viewer scrolls itself. Plain
+     * JEI has no scroll bar of its own, so there a page shows this many rows and the wheel moves them.
+     */
+    public static java.util.function.IntSupplier fit = () -> Integer.MAX_VALUE;
+
+    private final int fullHeight, rows;
     private int scroll;
     private LivingEntity entity;
     public int previewFailed;
@@ -48,8 +52,7 @@ public final class VillagerPage implements Zoom.Target {
         this.zoom = zoom;
     }
 
-    /** @param fit the trade rows the screen has room for; {@link Integer#MAX_VALUE} where the viewer scrolls itself */
-    public VillagerPage(SyncData.Villager v, int fit) {
+    public VillagerPage(SyncData.Villager v) {
         this.villager = v;
         String ns = v.profession.substring(0, Math.max(0, v.profession.indexOf(':')));
         String path = v.profession.substring(v.profession.indexOf(':') + 1);
@@ -74,36 +77,41 @@ public final class VillagerPage implements Zoom.Target {
             }
         }
         this.rows = (v.trades.size() + 1) / 2;
-        this.visibleRows = Math.min(fit, rows);
-        this.height = visibleRows < rows ? TRADES_Y + 20 * visibleRows + 10 : y + 30;
+        this.fullHeight = y + 30;
+    }
+
+    public int height() {
+        return scrolls() ? TRADES_Y + 20 * visibleRows() + 10 : fullHeight;
     }
 
     public boolean scrolls() {
-        return visibleRows < rows;
+        return visibleRows() < rows;
     }
 
     public int visibleRows() {
-        return visibleRows;
+        return Math.min(fit.getAsInt(), rows);
     }
 
     public int rows() {
         return rows;
     }
 
+    /** The first row shown; a window resize can leave less to scroll than before. */
     public int scroll() {
-        return scroll;
+        return Math.min(scroll, rows - visibleRows());
     }
 
     /** One row per wheel notch. */
     public void scrollBy(int by) {
-        scroll = Math.max(0, Math.min(rows - visibleRows, scroll + by));
+        scroll = Math.max(0, Math.min(rows - visibleRows(), scroll() + by));
     }
 
     /** Where something laid out at {@code y} is now; rows scrolled out of sight are moved far off the screen. */
     public int shownY(int y) {
         if (!scrolls()) return y;
-        int row = (y - TRADES_Y + 1) / 20 - scroll;
-        return row >= 0 && row < visibleRows ? y - 20 * scroll : -10000;
+        int first = scroll();
+        int row = (y - TRADES_Y + 1) / 20 - first;
+        return row >= 0 && row < visibleRows() ? y - 20 * first : -10000;
     }
 
     private static ItemStack stack(String id, int count) {
