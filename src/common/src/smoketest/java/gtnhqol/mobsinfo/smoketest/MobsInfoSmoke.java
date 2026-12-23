@@ -146,6 +146,10 @@ public final class MobsInfoSmoke {
                 if (gtnhqol.mobsinfo.server.ServerState.scanning()) queue.addFirst(line);
                 waitTicks = 20;
             }
+            case "scroll" -> { // scroll <notches>: the wheel where the mouse is, negative is down
+                SmokeVersion.scroll(mc, Double.parseDouble(a[1]));
+                waitTicks = 5;
+            }
             case "tab2" -> { // NEI's second category tab: 47 gui px left of the middle, at every GUI scale
                 moveMouse(mc, mc.getWindow().getGuiScaledWidth() / 2 - 47, 32);
                 SmokeVersion.click(mc);
@@ -306,6 +310,10 @@ public final class MobsInfoSmoke {
                 for (var f : ClientState.sync.fishing) sb.append("\nDROPS fishing ").append(f.type).append(' ').append(f.item);
                 yield sb.toString();
             }
+            case "shepherd" -> ClientState.sync.villagers.stream().filter(v -> v.profession.equals("minecraft:shepherd"))
+                    .map(v -> v.trades.size() + " trades, last " + v.trades.get(v.trades.size() - 1).in1 + " -> "
+                            + v.trades.get(v.trades.size() - 1).out + " and " + v.trades.get(v.trades.size() - 2).in1 + " -> "
+                            + v.trades.get(v.trades.size() - 2).out).findFirst().orElse("none");
             case "fish" -> String.valueOf(ClientState.sync.fishing.size());
             case "screen" -> SmokeVersion.screen(Minecraft.getInstance()) == null ? "none"
                     : SmokeVersion.screen(Minecraft.getInstance()).getClass().getSimpleName();

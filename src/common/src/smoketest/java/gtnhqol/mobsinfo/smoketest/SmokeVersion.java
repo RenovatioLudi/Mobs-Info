@@ -151,6 +151,12 @@ final class SmokeVersion {
         //#endif
     }
 
+    /** Turns the wheel where the mouse is, through the game's mouse handler; negative is down. */
+    static void scroll(Minecraft mc, double notches) throws ReflectiveOperationException {
+        method(mc.mouseHandler.getClass(), new String[] {"onScroll", "m_91526_", "method_1598"}, long.class, double.class,
+                double.class).invoke(mc.mouseHandler, handle(mc.getWindow()), 0.0, notches);
+    }
+
     /** True when the game's mouse is at window pixel x (26.4's mouse handler has no getters: always true there). */
     static boolean mouseAt(Minecraft mc, double rx) {
         //#if 26.4
