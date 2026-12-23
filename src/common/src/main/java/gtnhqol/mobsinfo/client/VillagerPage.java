@@ -37,6 +37,11 @@ public final class VillagerPage implements Zoom.Target {
     public static java.util.function.IntSupplier fit = () -> Integer.MAX_VALUE;
 
     private final int fullHeight, rows;
+    /**
+     * The rows the layout JEI made last has room for. It keeps a layout through a window resize, so a page shows no more
+     * than this, and fewer if the window has since shrunk.
+     */
+    private int shown = -1;
     private int scroll;
     private LivingEntity entity;
     public int previewFailed;
@@ -80,8 +85,15 @@ public final class VillagerPage implements Zoom.Target {
         this.fullHeight = y + 30;
     }
 
+    /** The height a layout made now gets. */
     public int height() {
-        return scrolls() ? TRADES_Y + 20 * visibleRows() + 10 : fullHeight;
+        int room = fit.getAsInt();
+        return room == Integer.MAX_VALUE ? fullHeight : Math.min(fullHeight, TRADES_Y + 20 * Math.min(room, rows) + 10);
+    }
+
+    /** Called when JEI makes a layout of this page. */
+    public void layOut() {
+        shown = Math.min(fit.getAsInt(), rows);
     }
 
     public boolean scrolls() {
@@ -89,7 +101,8 @@ public final class VillagerPage implements Zoom.Target {
     }
 
     public int visibleRows() {
-        return Math.min(fit.getAsInt(), rows);
+        int now = Math.min(fit.getAsInt(), rows);
+        return shown < 0 ? now : Math.min(shown, now);
     }
 
     public int rows() {

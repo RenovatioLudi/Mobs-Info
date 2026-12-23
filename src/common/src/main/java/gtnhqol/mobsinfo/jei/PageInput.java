@@ -38,11 +38,10 @@ final class PageInput {
 
     /** The wheel over the trade rows of a villager page that does not fit the screen. */
     static void rows(IRecipeExtrasBuilder builder, VillagerPage page) {
-        ScreenRectangle area = new ScreenRectangle(0, VillagerPage.TRADES_Y - 1, 168, 20 * page.visibleRows());
         builder.addInputHandler(new IJeiInputHandler() {
             @Override
             public ScreenRectangle getArea() {
-                return area;
+                return new ScreenRectangle(0, VillagerPage.TRADES_Y - 1, 168, 20 * page.visibleRows());
             }
 
             //#if 1.20.1
@@ -58,7 +57,7 @@ final class PageInput {
             //#endif
 
             private boolean step(double delta) {
-                if (delta == 0) return false;
+                if (delta == 0 || !page.scrolls()) return false;
                 page.scrollBy(delta > 0 ? -1 : 1);
                 return true;
             }

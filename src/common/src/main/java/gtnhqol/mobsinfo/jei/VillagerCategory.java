@@ -144,9 +144,10 @@ public final class VillagerCategory implements IRecipeCategory<VillagerPage> {
     public void createRecipeExtras(IRecipeExtrasBuilder builder, VillagerPage page, IFocusGroup focuses) {
         PageInput.sword(builder, () -> gtnhqol.mobsinfo.client.ClientState.openVillagers.run());
         PageInput.zoom(builder, page);
+        page.layOut();
         CycleWidget widget = new CycleWidget();
         widget.yOf(page::shownY);
-        if (page.scrolls()) PageInput.rows(builder, page);
+        PageInput.rows(builder, page);
         var inputs = builder.getRecipeSlots().getSlots(RecipeIngredientRole.INPUT);
         var outputs = builder.getRecipeSlots().getSlots(RecipeIngredientRole.OUTPUT);
         int in = 0, out = 0;

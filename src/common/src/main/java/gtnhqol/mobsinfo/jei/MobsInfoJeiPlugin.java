@@ -99,6 +99,9 @@ public final class MobsInfoJeiPlugin implements IModPlugin {
     @Override
     public void onRuntimeUnavailable() {
         runtime = null;
+        // JEI asks the categories their height while it registers them again, before there is a new runtime
+        VillagerCategory.pages = List.of();
+        VillagerPage.fit = () -> Integer.MAX_VALUE;
         mobs = new ArrayList<>();
         villagers = new ArrayList<>();
         fishing = new ArrayList<>();
