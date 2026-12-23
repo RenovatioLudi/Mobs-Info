@@ -20,10 +20,15 @@ Hidden mode (`HiddenMode=true` in `config/mobsinfo.properties`) locks a mob's pa
   by running the mob's drop code 10,000 times when the server starts, as GTNH does. A Fabric mod that adds its drop
   somewhere outside the drop code, for example after the death, is not picked up.
 - Equipment drops come from rolling each mob's equipment code 100,000 times.
-- JEI gives all pages of a category one height, so every page is as tall as the tallest one in its category.
+- Plain JEI, and NEI Rewrite up to 1.4.2, give all pages of a category one height, so every page is as tall as the
+  tallest one in its category. A newer NEI Rewrite gives each page its own height, as GTNH does.
+- With NEI Rewrite 1.4.2 the Mobs Info tabs can stay empty after you join a world. `/reload` brings them up.
 - The config is a properties file, and MobOverrides.json, custom drops and the Java API are not ported.
 
 ## Building
+The build compiles against NEI Rewrite's API. Point `NEI_DEV_DIR` at a folder with its
+`notenoughitems-DEV-<mc>-<loader>.jar` files, from a NEI Rewrite newer than 1.4.2.
+
 `tools/build.sh all` builds every version. The jars to test land in `dist/dev/`. `tools/build.sh 26.2` builds one.
 
 License: LGPL-3.0-or-later.

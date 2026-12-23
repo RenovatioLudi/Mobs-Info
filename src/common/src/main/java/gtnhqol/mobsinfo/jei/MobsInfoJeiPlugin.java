@@ -13,6 +13,7 @@ import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.ingredients.subtypes.ISubtypeInterpreter;
 import mezz.jei.api.ingredients.subtypes.UidContext;
 import mezz.jei.api.recipe.IRecipeManager;
+import mezz.jei.api.recipe.category.IRecipeCategory;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.ISubtypeRegistration;
 import mezz.jei.api.runtime.IJeiRuntime;
@@ -69,7 +70,16 @@ public final class MobsInfoJeiPlugin implements IModPlugin {
     @Override
     public void registerCategories(IRecipeCategoryRegistration registration) {
         var helper = registration.getJeiHelpers().getGuiHelper();
-        registration.addRecipeCategories(new MobCategory(helper), new VillagerCategory(helper), new FishingCategory(helper));
+        IRecipeCategory<MobPage> mobCategory;
+        IRecipeCategory<VillagerPage> villagerCategory;
+        try { // NEI Rewrite gives each page its own height
+            mobCategory = NeiCompat.mobs(helper);
+            villagerCategory = NeiCompat.villagers(helper);
+        } catch (LinkageError e) {
+            mobCategory = new MobCategory(helper);
+            villagerCategory = new VillagerCategory(helper);
+        }
+        registration.addRecipeCategories(mobCategory, villagerCategory, new FishingCategory(helper));
     }
 
     @Override
@@ -88,6 +98,11 @@ public final class MobsInfoJeiPlugin implements IModPlugin {
     @Override
     public void onRuntimeAvailable(IJeiRuntime jei) {
         runtime = jei;
+        try {
+            NeiCompat.addDropChances();
+        } catch (LinkageError e) {
+            // plain JEI, or a NEI Rewrite without the call: the chances stay in the tooltips only
+        }
         VillagerPage.fit = MobsInfoJeiPlugin::villagerRows;
         ClientState.onChange = MobsInfoJeiPlugin::refresh;
         ClientState.open = () -> jei.getRecipesGui().showTypes(List.of(MobCategory.TYPE, VillagerCategory.TYPE));

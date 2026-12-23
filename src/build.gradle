@@ -34,3 +34,11 @@ subprojects {
         }
     }
 }
+
+// NEI Rewrite's own API (compile only, never bundled; the mod works without NEI). NEI_DEV_DIR points at its dev jars.
+ext.neiDevJar = { String loader ->
+    def dir = System.getenv('NEI_DEV_DIR') ?: findProperty('nei_dev_dir') ?: "${rootDir}/../../../../NEI port/dist/dev"
+    def jar = file("$dir/notenoughitems-DEV-${minecraft_version}-${loader}.jar")
+    if (!jar.isFile()) throw new GradleException("NEI dev jar not found: $jar. Set NEI_DEV_DIR to the folder that has it.")
+    return files(jar)
+}

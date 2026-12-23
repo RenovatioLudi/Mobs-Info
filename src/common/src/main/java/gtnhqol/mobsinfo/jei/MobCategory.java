@@ -30,7 +30,7 @@ import net.minecraft.client.gui.GuiGraphics;
 //#endif
 
 /** The Mob Info category: one page per mob, drawn the way GTNH's MobHandler draws it. */
-public final class MobCategory implements IRecipeCategory<MobPage> {
+public class MobCategory implements IRecipeCategory<MobPage> {
 
     //#if >=26.1.2
     public static final IRecipeType<MobPage> TYPE = IRecipeType.create(MobsInfo.id("mob_info"), MobPage.class);

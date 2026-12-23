@@ -28,7 +28,7 @@ import net.minecraft.client.gui.GuiGraphics;
 //#endif
 
 /** The Villager Trades category (GTNH VillagerTradesHandler). */
-public final class VillagerCategory implements IRecipeCategory<VillagerPage> {
+public class VillagerCategory implements IRecipeCategory<VillagerPage> {
 
     //#if >=26.1.2
     public static final IRecipeType<VillagerPage> TYPE = IRecipeType.create(MobsInfo.id("villager_trades"), VillagerPage.class);
