@@ -16,3 +16,21 @@ allprojects {
         }
     }
 }
+
+// Every jar carries the mod's license texts and third-party notices (GPL and LGPL require it), with the mod id in each
+// file name so mods don't clash: META-INF/LICENSE_<modid>, META-INF/COPYING_<modid>, ...
+subprojects {
+    tasks.matching { it.name == 'jar' || it.name == 'sourcesJar' }.configureEach {
+        def home = file("${rootDir}/../..")
+        def texts = ['LICENSE', 'COPYING', 'COPYING.LESSER', 'THIRD_PARTY_NOTICES.md'].findAll { new File(home, it).isFile() }
+        if (!texts.contains('LICENSE') || (mod_license.startsWith('LGPL') && !texts.contains('COPYING'))) {
+            throw new GradleException("license files missing in ${home} (LGPL also needs the GPL-3.0 text as COPYING)")
+        }
+        texts.each { name ->
+            from(new File(home, name)) {
+                into 'META-INF'
+                rename { name.endsWith('.md') ? "${name.take(name.length() - 3)}_${mod_id}.md" : "${name}_${mod_id}" }
+            }
+        }
+    }
+}
