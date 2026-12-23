@@ -36,8 +36,8 @@ public final class VillagerCategory implements IRecipeCategory<VillagerPage> {
     public static final RecipeType<VillagerPage> TYPE = RecipeType.create(MobsInfo.MODID, "villager_trades", VillagerPage.class);
     //#endif
 
-    /** JEI gives a category one height: the tallest page. Set when the pages are built. */
-    public static int height = 105;
+    /** JEI gives a category one height: the tallest page, which follows the window size on plain JEI. */
+    public static java.util.List<VillagerPage> pages = java.util.List.of();
 
     private final IDrawable icon;
 
@@ -69,7 +69,9 @@ public final class VillagerCategory implements IRecipeCategory<VillagerPage> {
 
     @Override
     public int getHeight() {
-        return height;
+        int tallest = 105;
+        for (VillagerPage p : pages) tallest = Math.max(tallest, p.height());
+        return tallest;
     }
 
     @Override

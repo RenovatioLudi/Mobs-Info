@@ -88,6 +88,7 @@ public final class MobsInfoJeiPlugin implements IModPlugin {
     @Override
     public void onRuntimeAvailable(IJeiRuntime jei) {
         runtime = jei;
+        VillagerPage.fit = MobsInfoJeiPlugin::villagerRows;
         ClientState.onChange = MobsInfoJeiPlugin::refresh;
         ClientState.open = () -> jei.getRecipesGui().showTypes(List.of(MobCategory.TYPE, VillagerCategory.TYPE));
         ClientState.openMobs = () -> jei.getRecipesGui().showTypes(List.of(MobCategory.TYPE));
@@ -124,13 +125,12 @@ public final class MobsInfoJeiPlugin implements IModPlugin {
         lastSync = ClientState.sync;
         if (!villagers.isEmpty()) manager.hideRecipes(VillagerCategory.TYPE, villagers);
         if (!fishing.isEmpty()) manager.hideRecipes(FishingCategory.TYPE, fishing);
-        villagers = ClientState.sync.villagerEnabled ? ClientState.buildVillagerPages(villagerRows()) : new ArrayList<>();
+        villagers = ClientState.sync.villagerEnabled ? ClientState.buildVillagerPages() : new ArrayList<>();
         fishing = new ArrayList<>();
         if (ClientState.sync.fishingEnabled && !ClientState.sync.fishing.isEmpty()) {
             fishing.add(new FishingPage(ClientState.sync.fishing));
         }
-        VillagerCategory.height = 105;
-        for (VillagerPage p : villagers) VillagerCategory.height = Math.max(VillagerCategory.height, p.height);
+        VillagerCategory.pages = villagers;
         FishingCategory.height = 105;
         for (FishingPage p : fishing) FishingCategory.height = Math.max(FishingCategory.height, p.height);
         if (!villagers.isEmpty()) manager.addRecipes(VillagerCategory.TYPE, villagers);
@@ -140,8 +140,10 @@ public final class MobsInfoJeiPlugin implements IModPlugin {
     /** NEI Rewrite scrolls a tall page. JEI cuts it off, so there only the rows that fit its window are shown. */
     private static int villagerRows() {
         if (runtime.getRecipesGui().getClass().getName().startsWith("codechicken.")) return Integer.MAX_VALUE;
-        // 100 for JEI's window around the page, the rest is the page above the first row and under the last
-        int room = net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScaledHeight() - 100 - VillagerPage.TRADES_Y - 10;
+        // JEI's window takes about 100 of the screen's height (18 more with its search bar in the middle), and by
+        // default is no taller than 350 however tall the screen, which leaves 290 for a page
+        int screen = net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScaledHeight();
+        int room = Math.min(screen - 118, 290) - VillagerPage.TRADES_Y - 10;
         return Math.max(1, room / 20);
     }
 }
