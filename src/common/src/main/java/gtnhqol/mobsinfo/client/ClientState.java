@@ -79,9 +79,9 @@ public final class ClientState {
     }
 
     /** Villager professions: Minecraft's first, then by mod, then by name (VillagerTradesHandler.sortCachedRecipes). */
-    public static List<VillagerPage> buildVillagerPages() {
+    public static List<VillagerPage> buildVillagerPages(int fit) {
         List<VillagerPage> pages = new ArrayList<>();
-        for (SyncData.Villager v : sync.villagers) pages.add(new VillagerPage(v));
+        for (SyncData.Villager v : sync.villagers) pages.add(new VillagerPage(v, fit));
         pages.sort(Comparator.<VillagerPage, Boolean>comparing(p -> !p.modName.equals("Minecraft"))
                 .thenComparing(p -> p.modName)
                 .thenComparing(p -> p.name));

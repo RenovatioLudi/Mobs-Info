@@ -273,7 +273,7 @@ public final class ServerState {
 
     private static int hiddenUsage(CommandSourceStack source) {
         source.sendFailure(Component.translatable("mobsinfo.command.hidden.invalid",
-                "/mobsinfo hidden <player> <unlock/lock/reset/unlockall> [mob name]"));
+                Component.translatable("mobsinfo.command.hidden.usage")));
         return 0;
     }
 

@@ -7,7 +7,7 @@ GTNH team.
 ## Guide
 Open the recipe viewer and look for the Mob Info, Villager Trades and Fishing categories, or bind "Open Mobs Info GUI" in the controls (it has no
 default key). Each page shows the mob, its max health, where it spawns and what it drops, with the chance of each drop
-in the item tooltip. The mouse wheel over a mob or villager preview zooms it.
+in the item tooltip. The mouse wheel over a mob or villager preview zooms it. With plain JEI, a villager with more trades than fit the screen scrolls them with the wheel.
 
 The server works the drops out from the loot tables and the mobs' drop code, so the mod has to be on the server too. A client without the
 server side shows no pages. Single player needs no extra setup.
