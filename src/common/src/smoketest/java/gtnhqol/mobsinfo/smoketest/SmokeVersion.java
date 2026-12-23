@@ -140,12 +140,12 @@ final class SmokeVersion {
         //#if <=1.21.1
         Method press = method(mc.mouseHandler.getClass(), new String[] {"onPress", "m_91530_", "method_1601"}, long.class,
                 int.class, int.class, int.class);
-        press.invoke(mc.mouseHandler, handle(w), 0, PRESS, 0);
-        press.invoke(mc.mouseHandler, handle(w), 0, RELEASE, 0);
+        press.invoke(mc.mouseHandler, handle(w), InputConstants.MOUSE_BUTTON_LEFT, PRESS, 0);
+        press.invoke(mc.mouseHandler, handle(w), InputConstants.MOUSE_BUTTON_LEFT, RELEASE, 0);
         //#else
         Method button = method(mc.mouseHandler.getClass(), new String[] {"onButton"}, long.class,
                 net.minecraft.client.input.MouseButtonInfo.class, int.class);
-        var info = new net.minecraft.client.input.MouseButtonInfo(0, 0);
+        var info = new net.minecraft.client.input.MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0);
         button.invoke(mc.mouseHandler, handle(w), info, PRESS);
         button.invoke(mc.mouseHandler, handle(w), info, RELEASE);
         //#endif

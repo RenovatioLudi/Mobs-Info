@@ -38,7 +38,7 @@ public final class MobsInfoSmoke {
     private final Deque<String> queue = new ArrayDeque<>();
     private final Path dir = Path.of("mobsinfo-smoketest").toAbsolutePath();
     private final Path out = dir.resolve("out.log");
-    private int waitTicks, menuTicks, errors, passes, fails;
+    private int waitTicks, menuTicks, errors, passes, fails, shiftWaits;
     private boolean started, waitingForWorld;
     private String section = "";
     private double lastX = -1, lastY = -1;
@@ -160,6 +160,10 @@ public final class MobsInfoSmoke {
                 SmokeVersion.click(mc);
                 waitTicks = 10;
                 report("clicked");
+            }
+            case "awaitshift" -> { // awaitshift: until a real Shift key is seen held (sent from outside the game), 2 minutes at most
+                if (!gtnhqol.mobsinfo.client.Gfx.shift() && ++shiftWaits < 2400) { queue.addFirst(line); waitTicks = 1; }
+                else check("a held Shift key is seen", gtnhqol.mobsinfo.client.Gfx.shift(), "");
             }
             case "shift" -> { // shift on|off
                 gtnhqol.mobsinfo.client.Gfx.testShift = a[1].equals("on");

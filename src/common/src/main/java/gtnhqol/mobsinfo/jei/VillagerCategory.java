@@ -94,8 +94,6 @@ public final class VillagerCategory implements IRecipeCategory<VillagerPage> {
     //#endif
         Gfx.blit(g, Gfx.VILLAGER_TEX, 0, 0, 0, 0, 168, 105);
         for (VillagerPage.Cell c : page.cells) Gfx.blit(g, Gfx.VILLAGER_TEX, c.stripX(), c.stripY(), 0, 192, 77, 18);
-        gtnhqol.mobsinfo.client.Zoom.check(page, mouseX, mouseY);
-        gtnhqol.mobsinfo.client.SwordClick.check(mouseX, mouseY, gtnhqol.mobsinfo.client.ClientState.openVillagers);
         var entity = page.entity();
         if (entity != null) {
             try {
@@ -135,6 +133,8 @@ public final class VillagerCategory implements IRecipeCategory<VillagerPage> {
 
     @Override
     public void createRecipeExtras(IRecipeExtrasBuilder builder, VillagerPage page, IFocusGroup focuses) {
+        PageInput.sword(builder, () -> gtnhqol.mobsinfo.client.ClientState.openVillagers.run());
+        PageInput.zoom(builder, page);
         CycleWidget widget = new CycleWidget();
         var inputs = builder.getRecipeSlots().getSlots(RecipeIngredientRole.INPUT);
         var outputs = builder.getRecipeSlots().getSlots(RecipeIngredientRole.OUTPUT);
@@ -160,7 +160,7 @@ public final class VillagerCategory implements IRecipeCategory<VillagerPage> {
 
     @Override
     public void getTooltip(ITooltipBuilder tooltip, VillagerPage page, IRecipeSlotsView view, double mx, double my) {
-        if (gtnhqol.mobsinfo.client.SwordClick.inside(mx, my)) tooltip.add(Component.literal(I18n.get("mobsinfo.recipes")));
+        if (gtnhqol.mobsinfo.client.SwordIcon.inside(mx, my)) tooltip.add(Component.literal(I18n.get("mobsinfo.recipes")));
         for (VillagerPage.Cell c : page.cells) {
             if (mx >= c.stripX() + 35 && mx < c.stripX() + 59 && my >= c.stripY() && my < c.stripY() + 18) {
                 tooltip.add(Component.literal(I18n.get("mobsinfo.villagertradeshandler.chance", gtnhqol.mobsinfo.client.Gfx.dec(c.trade().chance * 100d, 2))));

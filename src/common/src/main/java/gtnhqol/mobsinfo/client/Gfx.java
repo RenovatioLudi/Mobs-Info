@@ -107,18 +107,17 @@ public final class Gfx {
     public static boolean shift() {
         return testShift || net.minecraft.client.gui.screens.Screen.hasShiftDown();
     }
-    //#elif >=26.3
-    public static boolean shift() {
-        return testShift || com.mojang.blaze3d.platform.InputConstants.isKeyDown(340)
-                || com.mojang.blaze3d.platform.InputConstants.isKeyDown(344);
-    }
     //#else
     public static boolean shift() {
-        var w = Minecraft.getInstance().getWindow();
-        return testShift || com.mojang.blaze3d.platform.InputConstants.isKeyDown(w, 340)
-                || com.mojang.blaze3d.platform.InputConstants.isKeyDown(w, 344);
+        // never key numbers: from 26.3 the game's codes are SDL's
+        return testShift || Minecraft.getInstance().hasShiftDown();
     }
     //#endif
+
+    /** A text as written: I18n.get runs String.format, which breaks on a lone "%" (GTNH's translate does not). */
+    public static String text(String key) {
+        return net.minecraft.locale.Language.getInstance().getOrDefault(key);
+    }
 
     public static Font font() {
         return Minecraft.getInstance().font;
