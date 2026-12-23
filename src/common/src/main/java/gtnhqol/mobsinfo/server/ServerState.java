@@ -188,8 +188,13 @@ public final class ServerState {
         });
         // GTNH's CommandHandler answers a word it does not know itself
         root.then(Commands.argument("option", greedy()).executes(ctx -> {
-            ctx.getSource().sendFailure(Component.translatable("mobsinfo.commandhandler.cant_find",
-                    StringArgumentType.getString(ctx, "option").split(" ")[0]));
+            String word = StringArgumentType.getString(ctx, "option").split(" ")[0];
+            // the two operator commands land here for everyone else
+            if ((word.equals("config") || word.equals("hidden")) && !owner().test(ctx.getSource())) {
+                ctx.getSource().sendFailure(Component.translatable("mobsinfo.commandhandler.permission"));
+                return 0;
+            }
+            ctx.getSource().sendFailure(Component.translatable("mobsinfo.commandhandler.cant_find", word));
             ctx.getSource().sendFailure(Component.translatable("mobsinfo.commandhandler.generic_help"));
             return 0;
         }));

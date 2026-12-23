@@ -46,6 +46,7 @@
   "mobsinfo.spawninfo.structure": "Structure: ",
   "mobsinfo.spawninfo.event": "Event: ",
   "mobsinfo.commandhandler.invalid": "§cInvalid use ! The proper use of this command is /%s",
+  "mobsinfo.commandhandler.permission": "§cYou do not have permission to use this command",
   "mobsinfo.commandhandler.cant_find": "§cCan't find command option %s",
   "mobsinfo.commandhandler.generic_help": "§cYou can also use \"/mobsinfo help\" to get possible commands",
   "mobsinfo.commandhandler.usage": "<option>",

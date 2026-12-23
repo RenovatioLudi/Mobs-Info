@@ -260,7 +260,7 @@ public final class MobPage implements Zoom.Target {
     public List<String> dropTooltip(SyncData.Drop d) {
         List<String> out = new ArrayList<>();
         double pct = d.chance / 100.0;
-        out.add("\u00a7r" + (d.chance == 0 ? I18n.get("mobsinfo.mobhandler.chance_low") : I18n.get("mobsinfo.mobhandler.chance", Gfx.dec(pct, 2))));
+        out.add("\u00a7r" + (d.chance == 0 ? Gfx.text("mobsinfo.mobhandler.chance_low") : I18n.get("mobsinfo.mobhandler.chance", Gfx.dec(pct, 2))));
         // GTNH's chance modifier lines (the slime and magma cube size rule) come right under the chance
         for (String n : d.notes) if (n.startsWith("mobsinfo.extras.")) out.add("\u00a7r" + I18n.get(n));
         if (d.lootable) out.add("\u00a7r" + I18n.get("mobsinfo.mobhandler.lootable"));

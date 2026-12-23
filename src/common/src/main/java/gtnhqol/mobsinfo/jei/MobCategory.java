@@ -11,7 +11,7 @@ import mezz.jei.api.gui.builder.ITooltipBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.gui.widgets.IRecipeExtrasBuilder;
-import gtnhqol.mobsinfo.client.SwordClick;
+import gtnhqol.mobsinfo.client.SwordIcon;
 import gtnhqol.mobsinfo.client.Variants;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
@@ -110,7 +110,9 @@ public final class MobCategory implements IRecipeCategory<MobPage> {
 
     @Override
     public void createRecipeExtras(IRecipeExtrasBuilder builder, MobPage page, IFocusGroup focuses) {
+        PageInput.sword(builder, () -> ClientState.openMobs.run());
         if (!page.unlocked) return;
+        PageInput.zoom(builder, page);
         CycleWidget widget = new CycleWidget();
         widget.shiftDown(page::shiftDown);
         // the spawn egg slot changes between egg and spawner on GTNH's clock
@@ -152,7 +154,6 @@ public final class MobCategory implements IRecipeCategory<MobPage> {
     //#endif
         Gfx.blit(g, Gfx.MOB_TEX, 0, 0, 0, 0, MobPage.WIDTH, 105);
         MobPage.TextLayout text = Gfx.shift() ? page.shifted() : page.plain;
-        SwordClick.check(mouseX, mouseY, ClientState.openMobs);
         int dy = Gfx.shift() ? page.shiftDown() : 0;
         if (!page.unlocked) {
             Gfx.push(g, 20, 20, 4);
@@ -165,7 +166,6 @@ public final class MobCategory implements IRecipeCategory<MobPage> {
                 for (MobPage.Line t : page.titles) first |= t.y() + 11 == y;
                 if (!first) Gfx.blit(g, Gfx.MOB_TEX, 6, y - 1 + dy, 0, 193, 144, 2);
             }
-            gtnhqol.mobsinfo.client.Zoom.check(page, mouseX, mouseY);
             var entity = page.entity();
             if (entity != null) {
                 try {
@@ -181,10 +181,10 @@ public final class MobCategory implements IRecipeCategory<MobPage> {
 
     @Override
     public void getTooltip(ITooltipBuilder tooltip, MobPage page, IRecipeSlotsView view, double mx, double my) {
-        if (SwordClick.inside(mx, my)) tooltip.add(Component.literal(I18n.get("mobsinfo.recipes")));
+        if (SwordIcon.inside(mx, my)) tooltip.add(Component.literal(I18n.get("mobsinfo.recipes")));
         if (mx >= 28 && mx < 36 && my >= 62 && my < 78) {
-            tooltip.add(Component.literal(I18n.get("mobsinfo.mobhandler.extended_info")));
-            for (int i = 1; i <= 5; i++) tooltip.add(Component.literal(I18n.get("mobsinfo.mobhandler.extended_info_" + i)));
+            tooltip.add(Component.literal(gtnhqol.mobsinfo.client.Gfx.text("mobsinfo.mobhandler.extended_info")));
+            for (int i = 1; i <= 5; i++) tooltip.add(Component.literal(gtnhqol.mobsinfo.client.Gfx.text("mobsinfo.mobhandler.extended_info_" + i)));
         }
         MobPage.TextLayout text = Gfx.shift() ? page.shifted() : page.plain;
         int[] r = text.spawnRect;
