@@ -93,7 +93,14 @@ public final class VillagerCategory implements IRecipeCategory<VillagerPage> {
     private static void drawPage(GuiGraphics g, VillagerPage page, double mouseX, double mouseY) {
     //#endif
         Gfx.blit(g, Gfx.VILLAGER_TEX, 0, 0, 0, 0, 168, 105);
-        for (VillagerPage.Cell c : page.cells) Gfx.blit(g, Gfx.VILLAGER_TEX, c.stripX(), c.stripY(), 0, 192, 77, 18);
+        for (VillagerPage.Cell c : page.cells) Gfx.blit(g, Gfx.VILLAGER_TEX, c.stripX(), page.shownY(c.stripY()), 0, 192, 77, 18);
+        if (page.scrolls()) {
+            int top = VillagerPage.TRADES_Y - 1, length = 20 * page.visibleRows() - 2;
+            int thumb = Math.max(8, length * page.visibleRows() / page.rows());
+            int at = top + (length - thumb) * page.scroll() / (page.rows() - page.visibleRows());
+            g.fill(164, top, 167, top + length, 0xFF8B8B8B);
+            g.fill(164, at, 167, at + thumb, 0xFF373737);
+        }
         var entity = page.entity();
         if (entity != null) {
             try {
@@ -136,9 +143,17 @@ public final class VillagerCategory implements IRecipeCategory<VillagerPage> {
         PageInput.sword(builder, () -> gtnhqol.mobsinfo.client.ClientState.openVillagers.run());
         PageInput.zoom(builder, page);
         CycleWidget widget = new CycleWidget();
+        widget.yOf(page::shownY);
+        if (page.scrolls()) PageInput.rows(builder, page);
         var inputs = builder.getRecipeSlots().getSlots(RecipeIngredientRole.INPUT);
         var outputs = builder.getRecipeSlots().getSlots(RecipeIngredientRole.OUTPUT);
         int in = 0, out = 0;
+        int nextIn = 0, nextOut = 0;
+        for (VillagerPage.Cell c : page.cells) {
+            if (nextIn < inputs.size()) widget.move(inputs.get(nextIn++), c.x(), c.y());
+            if (!c.in2().isEmpty() && nextIn < inputs.size()) widget.move(inputs.get(nextIn++), c.x() + 18, c.y());
+            if (nextOut < outputs.size()) widget.move(outputs.get(nextOut++), c.x() + 59, c.y());
+        }
         for (VillagerPage.Cell c : page.cells) {
             var t = c.trade();
             if (in < inputs.size()) cycle(widget, inputs.get(in++), c.in1(), t.in1Enchanted, t.in1Sizes, java.util.Set.of());
@@ -162,7 +177,7 @@ public final class VillagerCategory implements IRecipeCategory<VillagerPage> {
     public void getTooltip(ITooltipBuilder tooltip, VillagerPage page, IRecipeSlotsView view, double mx, double my) {
         if (gtnhqol.mobsinfo.client.SwordIcon.inside(mx, my)) tooltip.add(Component.literal(I18n.get("mobsinfo.recipes")));
         for (VillagerPage.Cell c : page.cells) {
-            if (mx >= c.stripX() + 35 && mx < c.stripX() + 59 && my >= c.stripY() && my < c.stripY() + 18) {
+            if (mx >= c.stripX() + 35 && mx < c.stripX() + 59 && my >= page.shownY(c.stripY()) && my < page.shownY(c.stripY()) + 18) {
                 tooltip.add(Component.literal(I18n.get("mobsinfo.villagertradeshandler.chance", gtnhqol.mobsinfo.client.Gfx.dec(c.trade().chance * 100d, 2))));
                 tooltip.add(Component.literal(I18n.get("mobsinfo.villagertradeshandler.real_chance", gtnhqol.mobsinfo.client.Gfx.dec(c.trade().realChance * 100d, 2))));
                 break;

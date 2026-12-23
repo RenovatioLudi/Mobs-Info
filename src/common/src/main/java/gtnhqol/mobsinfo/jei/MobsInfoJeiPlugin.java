@@ -124,7 +124,7 @@ public final class MobsInfoJeiPlugin implements IModPlugin {
         lastSync = ClientState.sync;
         if (!villagers.isEmpty()) manager.hideRecipes(VillagerCategory.TYPE, villagers);
         if (!fishing.isEmpty()) manager.hideRecipes(FishingCategory.TYPE, fishing);
-        villagers = ClientState.sync.villagerEnabled ? ClientState.buildVillagerPages() : new ArrayList<>();
+        villagers = ClientState.sync.villagerEnabled ? ClientState.buildVillagerPages(villagerRows()) : new ArrayList<>();
         fishing = new ArrayList<>();
         if (ClientState.sync.fishingEnabled && !ClientState.sync.fishing.isEmpty()) {
             fishing.add(new FishingPage(ClientState.sync.fishing));
@@ -135,5 +135,13 @@ public final class MobsInfoJeiPlugin implements IModPlugin {
         for (FishingPage p : fishing) FishingCategory.height = Math.max(FishingCategory.height, p.height);
         if (!villagers.isEmpty()) manager.addRecipes(VillagerCategory.TYPE, villagers);
         if (!fishing.isEmpty()) manager.addRecipes(FishingCategory.TYPE, fishing);
+    }
+
+    /** NEI Rewrite scrolls a tall page. JEI cuts it off, so there only the rows that fit its window are shown. */
+    private static int villagerRows() {
+        if (runtime.getRecipesGui().getClass().getName().startsWith("codechicken.")) return Integer.MAX_VALUE;
+        // 100 for JEI's window around the page, the rest is the page above the first row and under the last
+        int room = net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScaledHeight() - 100 - VillagerPage.TRADES_Y - 10;
+        return Math.max(1, room / 20);
     }
 }

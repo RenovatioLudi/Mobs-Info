@@ -3,6 +3,7 @@ package gtnhqol.mobsinfo.jei;
 import com.mojang.blaze3d.platform.InputConstants;
 import gtnhqol.mobsinfo.client.EntityPreview;
 import gtnhqol.mobsinfo.client.SwordIcon;
+import gtnhqol.mobsinfo.client.VillagerPage;
 import gtnhqol.mobsinfo.client.Zoom;
 import mezz.jei.api.gui.inputs.IJeiInputHandler;
 import mezz.jei.api.gui.inputs.IJeiUserInput;
@@ -30,6 +31,35 @@ final class PageInput {
                 InputConstants.Key key = input.getKey();
                 if (key.getType() != InputConstants.Type.MOUSE || key.getValue() != InputConstants.MOUSE_BUTTON_LEFT) return false;
                 if (!input.isSimulate()) opens.run();
+                return true;
+            }
+        });
+    }
+
+    /** The wheel over the trade rows of a villager page that does not fit the screen. */
+    static void rows(IRecipeExtrasBuilder builder, VillagerPage page) {
+        ScreenRectangle area = new ScreenRectangle(0, VillagerPage.TRADES_Y - 1, 168, 20 * page.visibleRows());
+        builder.addInputHandler(new IJeiInputHandler() {
+            @Override
+            public ScreenRectangle getArea() {
+                return area;
+            }
+
+            //#if 1.20.1
+            @Override
+            public boolean handleMouseScrolled(double mouseX, double mouseY, double delta) {
+                return step(delta);
+            }
+            //#else
+            @Override
+            public boolean handleMouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
+                return step(deltaY);
+            }
+            //#endif
+
+            private boolean step(double delta) {
+                if (delta == 0) return false;
+                page.scrollBy(delta > 0 ? -1 : 1);
                 return true;
             }
         });

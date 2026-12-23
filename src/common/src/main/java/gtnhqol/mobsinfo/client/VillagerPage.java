@@ -29,6 +29,11 @@ public final class VillagerPage implements Zoom.Target {
     public final String modName;
     public final List<Cell> cells = new ArrayList<>();
     public final int height;
+    /** The y of the first trade row. */
+    public static final int TRADES_Y = 12 + 83;
+    /** Plain JEI has no scroll bar of its own: there the page shows this many trade rows and the wheel moves them. */
+    private final int visibleRows, rows;
+    private int scroll;
     private LivingEntity entity;
     public int previewFailed;
     private float zoom = 1f;
@@ -43,7 +48,8 @@ public final class VillagerPage implements Zoom.Target {
         this.zoom = zoom;
     }
 
-    public VillagerPage(SyncData.Villager v) {
+    /** @param fit the trade rows the screen has room for; {@link Integer#MAX_VALUE} where the viewer scrolls itself */
+    public VillagerPage(SyncData.Villager v, int fit) {
         this.villager = v;
         String ns = v.profession.substring(0, Math.max(0, v.profession.indexOf(':')));
         String path = v.profession.substring(v.profession.indexOf(':') + 1);
@@ -51,7 +57,7 @@ public final class VillagerPage implements Zoom.Target {
         this.name = net.minecraft.locale.Language.getInstance().has(key) ? I18n.get(key)
                 : Character.toUpperCase(path.charAt(0)) + path.substring(1).replace('_', ' ');
         this.modName = ns.equals("minecraft") ? "Minecraft" : MobsInfo.modName.apply(ns);
-        int x = 7, y = 12 + 83;
+        int x = 7, y = TRADES_Y;
         boolean second = false;
         for (SyncData.Trade t : v.trades) {
             ItemStack in1 = stack(t.in1, t.in1Count), out = stack(t.out, t.outCount);
@@ -67,7 +73,37 @@ public final class VillagerPage implements Zoom.Target {
                 second = false;
             }
         }
-        this.height = y + 30;
+        this.rows = (v.trades.size() + 1) / 2;
+        this.visibleRows = Math.min(fit, rows);
+        this.height = visibleRows < rows ? TRADES_Y + 20 * visibleRows + 10 : y + 30;
+    }
+
+    public boolean scrolls() {
+        return visibleRows < rows;
+    }
+
+    public int visibleRows() {
+        return visibleRows;
+    }
+
+    public int rows() {
+        return rows;
+    }
+
+    public int scroll() {
+        return scroll;
+    }
+
+    /** One row per wheel notch. */
+    public void scrollBy(int by) {
+        scroll = Math.max(0, Math.min(rows - visibleRows, scroll + by));
+    }
+
+    /** Where something laid out at {@code y} is now; rows scrolled out of sight are moved far off the screen. */
+    public int shownY(int y) {
+        if (!scrolls()) return y;
+        int row = (y - TRADES_Y + 1) / 20 - scroll;
+        return row >= 0 && row < visibleRows ? y - 20 * scroll : -10000;
     }
 
     private static ItemStack stack(String id, int count) {

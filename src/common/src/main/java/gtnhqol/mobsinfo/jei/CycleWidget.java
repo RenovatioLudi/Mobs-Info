@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.function.IntSupplier;
+import java.util.function.IntUnaryOperator;
 import java.util.function.Supplier;
 import mezz.jei.api.gui.ingredient.IRecipeSlotDrawable;
 import mezz.jei.api.gui.widgets.IRecipeWidget;
@@ -19,8 +20,7 @@ import net.minecraft.client.gui.GuiGraphics;
 //#endif
 
 /**
- * Re-rolls the random slots of a page every 10 ticks unless Shift is held, and moves the slots down when the Shift
- * text is taller.
+ * Re-rolls the random slots of a page every 10 ticks unless Shift is held, and moves slots where the page needs them.
  */
 final class CycleWidget implements IRecipeWidget {
 
@@ -33,9 +33,8 @@ final class CycleWidget implements IRecipeWidget {
 
     private final List<Cycling> cycling = new ArrayList<>();
     private final List<Moving> moving = new ArrayList<>();
-    private IntSupplier shiftDown = () -> 0;
+    private IntUnaryOperator yOf = IntUnaryOperator.identity();
     private int ticks;
-    private int moved;
 
     /** A slot that shows a new {@code look} every cycle, starting now. */
     void cycle(IRecipeSlotDrawable slot, Supplier<ItemStack> look) {
@@ -44,13 +43,18 @@ final class CycleWidget implements IRecipeWidget {
         show(c);
     }
 
-    /** A slot at (x, y) that goes {@code shiftDown} pixels lower while Shift is held. */
+    /** A slot laid out at (x, y), shown at the height {@link #yOf} or {@link #shiftDown} gives. */
     void move(IRecipeSlotDrawable slot, int x, int y) {
         moving.add(new Moving(slot, x, y));
     }
 
+    /** The slots go {@code pixels} lower while Shift is held. */
     void shiftDown(IntSupplier pixels) {
-        this.shiftDown = pixels;
+        this.yOf = y -> y + (Gfx.shift() ? pixels.getAsInt() : 0);
+    }
+
+    void yOf(IntUnaryOperator yOf) {
+        this.yOf = yOf;
     }
 
     private static void show(Cycling c) {
@@ -79,10 +83,7 @@ final class CycleWidget implements IRecipeWidget {
     }
 
     private void place() {
-        int dy = Gfx.shift() ? shiftDown.getAsInt() : 0;
-        if (dy == moved) return;
-        moved = dy;
-        for (Moving m : moving) m.slot().setPosition(m.x(), m.y() + dy);
+        for (Moving m : moving) m.slot().setPosition(m.x(), yOf.applyAsInt(m.y()));
     }
 
     @Override
