@@ -4,6 +4,7 @@
 - With NEI Rewrite, each Mob Info and Villager Trades page is only as tall as its own contents, as in GTNH.
 - NEI Rewrite gets the drop and catch chances as numbers, so its recipe chains can count them.
 - If you use NEI Rewrite, it now has to be 1.5.0 or newer. Plain JEI works as before.
+- Each jar now loads only on the Minecraft version in its file name.
 - Large packs no longer freeze while the drops are counted. The pages show up first with the loot table drops, the
   server then counts the drops that mods add in code a little each tick, and the mob you are looking at goes first.
   Whether Looting adds to one of those drops is worked out when you open its page.
