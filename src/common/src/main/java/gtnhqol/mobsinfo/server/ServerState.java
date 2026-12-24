@@ -109,14 +109,15 @@ public final class ServerState {
         budget = now - lastTick > LATE_TICK ? Math.max(LEAST_BUDGET, budget - 2_000_000L)
                 : Math.min(MOST_BUDGET, budget + 1_000_000L);
         lastTick = now;
-        if (pending == null) return;
+        // a finished scan stays for the Looting checks of the pages that get opened
+        if (pending == null || pending.idle()) return;
         MobScanner.Scan scan = pending;
-        boolean wasReady = scan.ready();
+        boolean wasReady = scan.ready(), wasDone = scan.done();
         try {
             boolean done = scan.run(scan.waitedFor() ? budget + WAITED_EXTRA : budget);
-            if (done) pending = null;
-            if (done || (!wasReady && scan.ready())) {
+            if (done && !wasDone || !wasReady && scan.ready()) {
                 publish(scan);
+                scan.answered();
                 return;
             }
             if (scan.changed()) dataBytes = null; // a player who joins now gets what has been counted
@@ -134,9 +135,9 @@ public final class ServerState {
         if (pending != null) pending.want(mobId);
     }
 
-    /** Whether a scan is still running. */
+    /** Whether the scan has work left. */
     public static boolean scanning() {
-        return pending != null;
+        return pending != null && !pending.idle();
     }
 
     private static void publish(MobScanner.Scan scan) {

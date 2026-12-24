@@ -14,7 +14,8 @@ server side shows no pages. Single player needs no extra setup.
 
 The pages appear soon after the world starts, with the drops from the loot tables. Drops that only exist in code take
 longer to count, which can take several hours of play in a very large pack and carries on the next time you play. A page that is still waiting says so, and opening it moves
-that mob to the front. The results are saved in `config/mobsinfo-drops.json` and counted again when your mods, data
+that mob to the front. Whether Looting adds to one of those drops is only worked out once you open the page, so the
+Looting line can appear a few seconds later. The results are saved in `config/mobsinfo-drops.json` and counted again when your mods, data
 packs, difficulty, the world's serverconfig folder or CraftTweaker and KubeJS scripts change. If you change a setting in another mod that alters drops, run
 `/mobsinfo config reload`.
 

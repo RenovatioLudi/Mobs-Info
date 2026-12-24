@@ -35,7 +35,7 @@ public final class ClientState {
 
     private ClientState() {}
 
-    /** Called while a page whose drops are still being counted is on the screen; asks once per mob. */
+    /** Called while a page that is not finished is on the screen; asks once per mob. */
     public static void want(String mobId) {
         if (ASKED.add(mobId)) ask.accept(mobId);
     }
@@ -51,8 +51,10 @@ public final class ClientState {
                     REPLACED.clear();
                 } else if (kind == SyncData.KIND_MOB) {
                     SyncData.Mob mob = SyncData.mobFromBytes(data);
-                    sync.mobs.replaceAll(m -> m.id.equals(mob.id) ? mob : m);
-                    REPLACED.add(mob.id);
+                    if (!lootingChecked(mob)) {
+                        sync.mobs.replaceAll(m -> m.id.equals(mob.id) ? mob : m);
+                        REPLACED.add(mob.id);
+                    }
                 } else if (kind == SyncData.KIND_KILLED) {
                     KILLED.clear();
                     KILLED.addAll(SyncData.killedFromBytes(data));
@@ -62,6 +64,21 @@ public final class ClientState {
                 MobsInfo.LOGGER.warn("Mobs Info could not read a payload from the server", e);
             }
         });
+    }
+
+    /**
+     * A page that was already counted takes the answer to its Looting check into the drops it has, so the tooltips of an
+     * open screen show it.
+     */
+    private static boolean lootingChecked(SyncData.Mob mob) {
+        for (SyncData.Mob old : sync.mobs) {
+            if (!old.id.equals(mob.id)) continue;
+            if (old.pending || old.drops.size() != mob.drops.size()) return false;
+            for (int i = 0; i < mob.drops.size(); i++) old.drops.get(i).lootable = mob.drops.get(i).lootable;
+            old.lootingUnchecked = mob.lootingUnchecked;
+            return true;
+        }
+        return false;
     }
 
     public static void disconnected() {
