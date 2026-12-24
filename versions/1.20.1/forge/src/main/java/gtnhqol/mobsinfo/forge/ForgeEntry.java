@@ -43,6 +43,7 @@ public final class ForgeEntry {
         MobsInfoConfig.load(MobsInfo.configDir);
         MobsInfo.fakePlayer = FakePlayerFactory::getMinecraft;
         MobsInfo.mods = () -> ModList.get().getMods().stream().map(m -> m.getModId() + " " + m.getVersion()).toList();
+        MobsInfo.spawnEgg = net.minecraftforge.common.ForgeSpawnEggItem::fromEntityType;
         MobsInfo.dropEvent = (mob, source, drop) -> {
             // What the drop code spawns is collected by the entity, as in a death, and shown to the event
             mob.captureDrops(new ArrayList<>());

@@ -87,7 +87,7 @@ public class MobCategory implements IRecipeCategory<MobPage> {
         //#if >=26.1.2
         net.minecraft.world.item.SpawnEggItem.byId(page.type).ifPresent(egg -> spawners.add(new ItemStack(egg.value())));
         //#else
-        net.minecraft.world.item.SpawnEggItem egg = net.minecraft.world.item.SpawnEggItem.byId(page.type);
+        net.minecraft.world.item.SpawnEggItem egg = gtnhqol.mobsinfo.MobsInfo.spawnEgg.apply(page.type);
         if (egg != null) spawners.add(new ItemStack(egg));
         //#endif
         spawners.add(gtnhqol.mobsinfo.data.Stacks.spawner(
