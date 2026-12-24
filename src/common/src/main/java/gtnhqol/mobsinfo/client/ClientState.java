@@ -9,6 +9,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 
 /** What the client knows: the data the server sent and which mobs this player has killed (hidden mode). */
@@ -26,7 +27,18 @@ public final class ClientState {
     /** Opens every Villager Trades page (the same icon on those pages). */
     public static Runnable openVillagers = () -> {};
 
+    /** Asks the server to count this mob's drops next. The loaders set it. */
+    public static Consumer<String> ask = id -> {};
+    private static final Set<String> ASKED = new HashSet<>();
+    /** Mobs whose page the server has replaced since the pages were last built. */
+    public static final Set<String> REPLACED = new HashSet<>();
+
     private ClientState() {}
+
+    /** Called while a page whose drops are still being counted is on the screen; asks once per mob. */
+    public static void want(String mobId) {
+        if (ASKED.add(mobId)) ask.accept(mobId);
+    }
 
     /** Entry point for the loaders: a payload from the server. Hops to the client thread. */
     public static void receive(byte[] data) {
@@ -35,6 +47,12 @@ public final class ClientState {
                 int kind = SyncData.kindOf(data);
                 if (kind == SyncData.KIND_DATA) {
                     sync = SyncData.fromBytes(data);
+                    ASKED.clear();
+                    REPLACED.clear();
+                } else if (kind == SyncData.KIND_MOB) {
+                    SyncData.Mob mob = SyncData.mobFromBytes(data);
+                    sync.mobs.replaceAll(m -> m.id.equals(mob.id) ? mob : m);
+                    REPLACED.add(mob.id);
                 } else if (kind == SyncData.KIND_KILLED) {
                     KILLED.clear();
                     KILLED.addAll(SyncData.killedFromBytes(data));
@@ -49,6 +67,7 @@ public final class ClientState {
     public static void disconnected() {
         sync = new SyncData();
         KILLED.clear();
+        ASKED.clear();
         onChange.run();
     }
 

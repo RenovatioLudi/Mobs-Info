@@ -152,6 +152,10 @@ public class MobCategory implements IRecipeCategory<MobPage> {
     //#else
     private static void drawPage(GuiGraphics g, MobPage page, double mouseX, double mouseY) {
     //#endif
+        // a viewer keeps drawing the page it opened after the finished one has replaced it
+        boolean counted = page.mob.pending && !ClientState.sync.mobs.contains(page.mob);
+        // being looked at: the server counts this mob before the others
+        if (page.unlocked && page.mob.pending && !counted) ClientState.want(page.mob.id);
         Gfx.blit(g, Gfx.MOB_TEX, 0, 0, 0, 0, MobPage.WIDTH, 105);
         MobPage.TextLayout text = Gfx.shift() ? page.shifted() : page.plain;
         int dy = Gfx.shift() ? page.shiftDown() : 0;
@@ -177,6 +181,7 @@ public class MobCategory implements IRecipeCategory<MobPage> {
             for (MobPage.Line t : page.titles) Gfx.text(g, t.text(), t.x(), t.y() + dy, t.color());
         }
         for (MobPage.Line t : text.lines) Gfx.text(g, t.text(), t.x(), t.y(), t.color());
+        for (MobPage.Line t : counted ? text.counted : text.counting) Gfx.text(g, t.text(), t.x(), t.y(), t.color());
     }
 
     @Override

@@ -19,6 +19,7 @@ public final class SyncData {
     /** Message kinds: the first byte of every payload. */
     public static final int KIND_DATA = 0;
     public static final int KIND_KILLED = 1;
+    public static final int KIND_MOB = 2;
 
     public boolean mobEnabled = true;
     public boolean villagerEnabled = true;
@@ -97,6 +98,8 @@ public final class SyncData {
         /** Places the mob spawns, "b:<biome id>" or "s:<structure name>". */
         public final List<String> spawns = new ArrayList<>();
         public final List<Drop> drops = new ArrayList<>();
+        /** The server is still counting what the code drops; {@link #drops} has the loot table's so far. */
+        public boolean pending;
     }
 
     public byte[] toBytes() throws IOException {
@@ -108,33 +111,83 @@ public final class SyncData {
             out.writeBoolean(fishingEnabled);
             out.writeBoolean(hidden);
             out.writeInt(mobs.size());
-            for (Mob m : mobs) {
-                out.writeUTF(m.id);
-                out.writeFloat(m.maxHealth);
-                out.writeBoolean(m.boss);
-                out.writeBoolean(m.peaceful);
-                out.writeInt(m.spawns.size());
-                for (String s : m.spawns) out.writeUTF(s);
-                out.writeInt(m.drops.size());
-                for (Drop d : m.drops) {
-                    out.writeUTF(d.item);
-                    out.writeUTF(d.potion);
-                    out.writeInt(d.count);
-                    out.writeByte(d.type);
-                    out.writeInt(d.chance);
-                    out.writeBoolean(d.lootable);
-                    out.writeBoolean(d.playerOnly);
-                    out.writeInt(d.enchant);
-                    out.writeBoolean(d.randomDamage);
-                    out.writeFloat(d.damageMin);
-                    out.writeFloat(d.damageMax);
-                    out.writeInt(d.notes.size());
-                    for (String n : d.notes) out.writeUTF(n);
-                }
-            }
+            for (Mob m : mobs) writeMob(out, m);
             writeExtras(out);
         }
         return bytes.toByteArray();
+    }
+
+    private static void writeMob(DataOutputStream out, Mob m) throws IOException {
+        out.writeUTF(m.id);
+        out.writeFloat(m.maxHealth);
+        out.writeBoolean(m.boss);
+        out.writeBoolean(m.peaceful);
+        out.writeBoolean(m.pending);
+        out.writeInt(m.spawns.size());
+        for (String s : m.spawns) out.writeUTF(s);
+        out.writeInt(m.drops.size());
+        for (Drop d : m.drops) {
+            out.writeUTF(d.item);
+            out.writeUTF(d.potion);
+            out.writeInt(d.count);
+            out.writeByte(d.type);
+            out.writeInt(d.chance);
+            out.writeBoolean(d.lootable);
+            out.writeBoolean(d.playerOnly);
+            out.writeInt(d.enchant);
+            out.writeBoolean(d.randomDamage);
+            out.writeFloat(d.damageMin);
+            out.writeFloat(d.damageMax);
+            out.writeInt(d.notes.size());
+            for (String n : d.notes) out.writeUTF(n);
+        }
+    }
+
+    private static Mob readMob(DataInputStream in) throws IOException {
+        Mob m = new Mob();
+        m.id = in.readUTF();
+        m.maxHealth = in.readFloat();
+        m.boss = in.readBoolean();
+        m.peaceful = in.readBoolean();
+        m.pending = in.readBoolean();
+        int s = in.readInt();
+        for (int j = 0; j < s; j++) m.spawns.add(in.readUTF());
+        int d = in.readInt();
+        for (int j = 0; j < d; j++) {
+            Drop drop = new Drop();
+            drop.item = in.readUTF();
+            drop.potion = in.readUTF();
+            drop.count = in.readInt();
+            drop.type = in.readByte();
+            drop.chance = in.readInt();
+            drop.lootable = in.readBoolean();
+            drop.playerOnly = in.readBoolean();
+            drop.enchant = in.readInt();
+            drop.randomDamage = in.readBoolean();
+            drop.damageMin = in.readFloat();
+            drop.damageMax = in.readFloat();
+            int notes = in.readInt();
+            for (int k = 0; k < notes; k++) drop.notes.add(in.readUTF());
+            m.drops.add(drop);
+        }
+        return m;
+    }
+
+    /** One finished page, replacing the one of the same mob. */
+    public static byte[] mobToBytes(Mob mob) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (DataOutputStream out = new DataOutputStream(new GZIPOutputStream(bytes))) {
+            out.writeByte(KIND_MOB);
+            writeMob(out, mob);
+        }
+        return bytes.toByteArray();
+    }
+
+    public static Mob mobFromBytes(byte[] data) throws IOException {
+        try (DataInputStream in = new DataInputStream(new GZIPInputStream(new ByteArrayInputStream(data)))) {
+            in.readByte(); // kind
+            return readMob(in);
+        }
     }
 
     private void writeExtras(DataOutputStream out) throws IOException {
@@ -244,34 +297,7 @@ public final class SyncData {
             sync.fishingEnabled = in.readBoolean();
             sync.hidden = in.readBoolean();
             int n = in.readInt();
-            for (int i = 0; i < n; i++) {
-                Mob m = new Mob();
-                m.id = in.readUTF();
-                m.maxHealth = in.readFloat();
-                m.boss = in.readBoolean();
-                m.peaceful = in.readBoolean();
-                int s = in.readInt();
-                for (int j = 0; j < s; j++) m.spawns.add(in.readUTF());
-                int d = in.readInt();
-                for (int j = 0; j < d; j++) {
-                    Drop drop = new Drop();
-                    drop.item = in.readUTF();
-                    drop.potion = in.readUTF();
-                    drop.count = in.readInt();
-                    drop.type = in.readByte();
-                    drop.chance = in.readInt();
-                    drop.lootable = in.readBoolean();
-                    drop.playerOnly = in.readBoolean();
-                    drop.enchant = in.readInt();
-                    drop.randomDamage = in.readBoolean();
-                    drop.damageMin = in.readFloat();
-                    drop.damageMax = in.readFloat();
-                    int notes = in.readInt();
-                    for (int k = 0; k < notes; k++) drop.notes.add(in.readUTF());
-                    m.drops.add(drop);
-                }
-                sync.mobs.add(m);
-            }
+            for (int i = 0; i < n; i++) sync.mobs.add(readMob(in));
             sync.readExtras(in);
         }
         return sync;

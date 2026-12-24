@@ -12,6 +12,8 @@
   "mobsinfo.mobhandler.cannot_use_vial": "不能被灵魂瓶捕捉。",
   "mobsinfo.mobhandler.chance": "几率： %.2f%%",
   "mobsinfo.mobhandler.average_reminder": "§7§o请注意，这些是掉落物的大概的平均值！",
+  "mobsinfo.mobhandler.counting": "掉落物仍在统计中",
+  "mobsinfo.mobhandler.counted": "统计完成，请重新打开",
   "mobsinfo.mobhandler.lootable": "掠夺附魔生效时。",
   "mobsinfo.mobhandler.peaceful_allowed": "可在和平模式下生成。",
   "mobsinfo.commandhandler.invalid": "§c无效使用 ! 该指令的正确使用是 /%s",

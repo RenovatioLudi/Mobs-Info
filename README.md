@@ -12,17 +12,24 @@ in the item tooltip. The mouse wheel over a mob or villager preview zooms it. Wi
 The server works the drops out from the loot tables and the mobs' drop code, so the mod has to be on the server too. A client without the
 server side shows no pages. Single player needs no extra setup.
 
+The pages appear soon after the world starts, with the drops from the loot tables. Drops that only exist in code take
+longer to count, which can be many minutes in a large pack. A page that is still waiting says so, and opening it moves
+that mob to the front. The results are saved in `config/mobsinfo-drops.json` and counted again when your mods, loot
+data, difficulty, server configs or CraftTweaker and KubeJS scripts change. If you change a setting in another mod that alters drops, run
+`/mobsinfo config reload`.
+
 Hidden mode (`HiddenMode=true` in `config/mobsinfo.properties`) locks a mob's page until you have killed one.
 `/mobsinfo` (or `/mi`) has `help` and, for operators, `config reload` and `hidden <player> unlock|lock|reset|unlockall [mob]`.
 
 ## What is not the same as GTNH
 - Drops come from the loot tables, split into Normal and Rare at 5 %. Drops that another mod adds in code are found
-  by running the mob's drop code 10,000 times when the server starts, as GTNH does. A Fabric mod that adds its drop
+  by running the mob's drop code 10,000 times, as GTNH's custom drops command does. A Fabric mod that adds its drop
   somewhere outside the drop code, for example after the death, is not picked up.
 - Equipment drops come from rolling each mob's equipment code 100,000 times.
 - Plain JEI, and NEI Rewrite up to 1.4.2, give all pages of a category one height, so every page is as tall as the
   tallest one in its category. A newer NEI Rewrite gives each page its own height, as GTNH does.
-- With NEI Rewrite 1.4.2 the Mobs Info tabs can stay empty after you join a world. `/reload` brings them up.
+- With NEI Rewrite 1.4.2 the Mobs Info tabs can stay empty after you join a world. `/reload` brings them up, with the drops
+  counted up to that moment.
 - The config is a properties file, and MobOverrides.json, custom drops and the Java API are not ported.
 
 ## Building

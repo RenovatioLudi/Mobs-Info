@@ -17,6 +17,8 @@
   "mobsinfo.mobhandler.peaceful_allowed": "Allowed in peaceful",
   "mobsinfo.mobhandler.locked": "To unlock more information,",
   "mobsinfo.mobhandler.locked_1": "you have to kill the mob!",
+  "mobsinfo.mobhandler.counting": "Still counting drops",
+  "mobsinfo.mobhandler.counted": "Counted: open again",
   "mobsinfo.mobhandler.unlocked": "§6You have unlocked new mob information!",
   "mobsinfo.mobhandler.extended_info": "Please remember that drop chances and sizes are",
   "mobsinfo.mobhandler.extended_info_1": "average based on all possibilities",

@@ -41,6 +41,19 @@ public final class NeoForgeClient {
             e.register(open);
         });
         //#endif
+        ClientState.ask = mob -> {
+            var connection = net.minecraft.client.Minecraft.getInstance().getConnection();
+            var payload = new gtnhqol.mobsinfo.net.Payloads.Want(mob);
+            //#if >=26.1.2
+            if (connection != null && connection.hasChannel(payload.type())) {
+                net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(payload);
+            }
+            //#else
+            if (connection != null && connection.hasChannel(payload.type().id())) {
+                net.neoforged.neoforge.network.PacketDistributor.sendToServer(payload);
+            }
+            //#endif
+        };
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
             while (open.consumeClick()) ClientState.open.run();
         });

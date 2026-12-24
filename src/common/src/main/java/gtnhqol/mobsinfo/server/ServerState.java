@@ -42,10 +42,17 @@ public final class ServerState {
 
     private static MinecraftServer server;
     private static SyncData data = new SyncData();
-    private static byte[] dataBytes = new byte[0];
+    /** Whether there is data to send, and the data as a packet; null when it has changed since it was packed. */
+    private static boolean hasData;
+    private static byte[] dataBytes;
     private static MobScanner.Scan pending;
-    /** How much of each tick the scan may use: half of the 50 ms a tick has. */
-    private static final long SCAN_BUDGET = 25_000_000L;
+    /**
+     * How much of each tick the scan may use: up to half of the 50 ms a tick has, less while the server's ticks run late,
+     * and some more while somebody waits for a page.
+     */
+    private static final long MOST_BUDGET = 25_000_000L, LEAST_BUDGET = 10_000_000L, WAITED_EXTRA = 15_000_000L,
+            LATE_TICK = 55_000_000L;
+    private static long budget = MOST_BUDGET, lastTick;
     private static final Map<UUID, Set<String>> KILLED = new HashMap<>();
 
     private ServerState() {}
@@ -63,28 +70,34 @@ public final class ServerState {
                 MobsInfo.LOGGER.warn("Could not read {}", file, e);
             }
         }
-        rescan();
+        rescan(false);
     }
 
     public static void onServerStopped() {
+        if (pending != null) pending.save();
         server = null;
         pending = null;
         KILLED.clear();
-        data = new SyncData();
-        dataBytes = new byte[0];
+        forget();
     }
 
-    /** Reads the config and the loot tables again and sends the result to every player. */
+    private static void forget() {
+        data = new SyncData();
+        hasData = false;
+        dataBytes = null;
+    }
+
+    /** Reads the config and the loot tables again, counts the drops again and sends the result to every player. */
     public static void reload() {
         if (server == null) return;
         MobsInfoConfig.load(MobsInfo.configDir);
-        rescan();
+        rescan(true);
     }
 
-    /** Starts a new scan; the ticks that follow carry it out, and the old data stays until it is done. */
-    private static void rescan() {
+    /** Starts a new scan; the ticks that follow carry it out, and the old data stays until the new pages are there. */
+    private static void rescan(boolean recount) {
         try {
-            pending = new MobScanner.Scan(server);
+            pending = new MobScanner.Scan(server, recount);
         } catch (RuntimeException e) {
             failed(e);
         }
@@ -92,7 +105,33 @@ public final class ServerState {
 
     /** Called at the end of every server tick. */
     public static void onTick() {
-        advance(SCAN_BUDGET);
+        long now = System.nanoTime();
+        budget = now - lastTick > LATE_TICK ? Math.max(LEAST_BUDGET, budget - 2_000_000L)
+                : Math.min(MOST_BUDGET, budget + 1_000_000L);
+        lastTick = now;
+        if (pending == null) return;
+        MobScanner.Scan scan = pending;
+        boolean wasReady = scan.ready();
+        try {
+            boolean done = scan.run(scan.waitedFor() ? budget + WAITED_EXTRA : budget);
+            if (done) pending = null;
+            if (done || (!wasReady && scan.ready())) {
+                publish(scan);
+                return;
+            }
+            if (scan.changed()) dataBytes = null; // a player who joins now gets what has been counted
+            for (SyncData.Mob mob : scan.answered()) {
+                byte[] bytes = SyncData.mobToBytes(mob);
+                for (ServerPlayer p : server.getPlayerList().getPlayers()) MobsInfo.toPlayer.accept(p, bytes);
+            }
+        } catch (IOException | RuntimeException e) {
+            failed(e);
+        }
+    }
+
+    /** A player is looking at this mob's page before its drops are all counted. */
+    public static void want(String mobId) {
+        if (pending != null) pending.want(mobId);
     }
 
     /** Whether a scan is still running. */
@@ -100,31 +139,29 @@ public final class ServerState {
         return pending != null;
     }
 
-    private static void advance(long budget) {
-        if (pending == null) return;
-        SyncData result;
-        try {
-            result = pending.run(budget);
-            if (result == null) return;
-            dataBytes = result.toBytes();
-            data = result;
-        } catch (IOException | RuntimeException e) {
-            failed(e);
-        }
-        pending = null;
+    private static void publish(MobScanner.Scan scan) {
+        data = scan.data();
+        hasData = true;
+        dataBytes = null;
         for (ServerPlayer p : server.getPlayerList().getPlayers()) sendAll(p);
     }
 
     private static void failed(Exception e) {
         MobsInfo.LOGGER.error("Mobs Info could not build its data", e);
         pending = null;
-        data = new SyncData();
-        dataBytes = new byte[0];
+        forget();
     }
 
-    /** The data, with a running scan finished first: for the kills and commands that need the whole mob list. */
-    private static SyncData complete() {
-        advance(Long.MAX_VALUE);
+    /** The data with every mob in it, built from the loot tables first if a scan has not got that far. */
+    private static SyncData listed() {
+        if (pending != null && !pending.ready()) {
+            try {
+                pending.finishTables();
+                publish(pending);
+            } catch (RuntimeException e) {
+                failed(e);
+            }
+        }
         return data;
     }
 
@@ -133,7 +170,15 @@ public final class ServerState {
     }
 
     private static void sendAll(ServerPlayer player) {
-        if (dataBytes.length == 0) return;
+        if (!hasData) return;
+        if (dataBytes == null) {
+            try {
+                dataBytes = data.toBytes();
+            } catch (IOException e) {
+                MobsInfo.LOGGER.warn("Could not pack the data", e);
+                return;
+            }
+        }
         MobsInfo.toPlayer.accept(player, dataBytes);
         sendKilled(player);
     }
@@ -150,7 +195,10 @@ public final class ServerState {
     public static void onKill(ServerPlayer player, LivingEntity victim) {
         if (player.getClass() != ServerPlayer.class || victim instanceof Player) return;
         String id = String.valueOf(BuiltInRegistries.ENTITY_TYPE.getKey(victim.getType()));
-        if (complete().mobs.stream().noneMatch(m -> m.id.equals(id))) return;
+        // a kill must not wait for a scan, so in its first moments every mob counts
+        boolean unlisted = pending != null && !pending.ready() ? !(victim instanceof net.minecraft.world.entity.Mob)
+                : data.mobs.stream().noneMatch(m -> m.id.equals(id));
+        if (unlisted) return;
         Set<String> set = KILLED.computeIfAbsent(player.getUUID(), u -> new LinkedHashSet<>());
         if (!set.add(id)) return;
         save();
@@ -229,13 +277,13 @@ public final class ServerState {
         player.then(Commands.literal("unlockall").executes(ctx -> {
             ServerPlayer p = EntityArgument.getPlayer(ctx, "player");
             Set<String> set = KILLED.computeIfAbsent(p.getUUID(), u -> new LinkedHashSet<>());
-            complete().mobs.forEach(m -> set.add(m.id));
+            listed().mobs.forEach(m -> set.add(m.id));
             return done(ctx.getSource(), p);
         }));
         player.then(Commands.literal("unlock").executes(ctx -> hiddenUsage(ctx.getSource())).then(mobArgument().executes(ctx -> {
             ServerPlayer p = EntityArgument.getPlayer(ctx, "player");
             String mob = StringArgumentType.getString(ctx, "mob");
-            if (complete().mobs.stream().noneMatch(m -> m.id.equals(mob))) {
+            if (listed().mobs.stream().noneMatch(m -> m.id.equals(mob))) {
                 ctx.getSource().sendFailure(Component.translatable("mobsinfo.command.hidden.invalid_mob"));
                 return 0;
             }
