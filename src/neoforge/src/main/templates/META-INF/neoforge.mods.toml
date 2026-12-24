@@ -39,5 +39,12 @@ Adds recipe viewer pages for mob drops, villager trades and fishing loot, ported
     ordering="AFTER"
     side="BOTH"
 
+[[dependencies.${mod_id}]]
+    modId="notenoughitems"
+    type="optional"
+    versionRange="[1.5.0,)"
+    ordering="AFTER"
+    side="BOTH"
+
 [[mixins]]
 config="${mod_id}.mixins.json"

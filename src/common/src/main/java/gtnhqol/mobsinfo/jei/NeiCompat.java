@@ -13,8 +13,8 @@ import mezz.jei.api.recipe.category.IRecipeCategory;
 
 /**
  * What NEI Rewrite offers on top of the JEI API: a height for each page, and the drop chances as numbers. Plain JEI has
- * none of these classes, and neither does NEI Rewrite up to 1.4.2, so every method here can throw a LinkageError and the
- * caller carries on without. No other class of the mod may name a NEI type.
+ * none of these classes, so every method here can throw a LinkageError and the caller carries on without. No other class
+ * of the mod may name a NEI type.
  */
 final class NeiCompat {
 

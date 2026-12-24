@@ -20,6 +20,10 @@
     "fabric-api": "*"
   },
   "suggests": {
-    "jei": "*"
+    "jei": "*",
+    "notenoughitems": "*"
+  },
+  "breaks": {
+    "notenoughitems": "<1.5.0"
   }
 }
