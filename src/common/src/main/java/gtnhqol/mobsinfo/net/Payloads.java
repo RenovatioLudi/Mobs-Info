@@ -23,7 +23,7 @@ public final class Payloads {
 
     //#if >=1.21.1
     public record Data(byte[] bytes) implements CustomPacketPayload {
-        public static final Type<Data> TYPE = new Type<>(MobsInfo.id("sync2"));
+        public static final Type<Data> TYPE = new Type<>(MobsInfo.id("sync3"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Data> CODEC = StreamCodec.of(
                 (buf, p) -> buf.writeByteArray(p.bytes()), buf -> new Data(buf.readByteArray()));
 
@@ -44,7 +44,7 @@ public final class Payloads {
         }
     }
     //#else
-    public static final ResourceLocation ID = MobsInfo.id("sync2");
+    public static final ResourceLocation ID = MobsInfo.id("sync3");
 
     public record Data(byte[] bytes) {
         public void write(FriendlyByteBuf buf) {

@@ -60,6 +60,8 @@ final class MobEquipment {
     private final Mob mob;
     private final RandomSource random = RandomSource.create(SEED);
     private final DifficultyInstance difficulty = new DifficultyInstance(Difficulty.NORMAL, 0L, 0L, 0f);
+    /** What the mob wore before the first roll; a Looting check may still kill it afterwards. */
+    private final Map<EquipmentSlot, ItemStack> worn = new LinkedHashMap<>();
     private final Map<EquipmentSlot, Map<String, Integer>> seen = new LinkedHashMap<>();
     private final Map<String, Boolean> damageable = new LinkedHashMap<>();
     private final List<SyncData.Drop> result = new ArrayList<>();
@@ -91,6 +93,9 @@ final class MobEquipment {
         }
         long start = System.nanoTime();
         try {
+            if (samples == 0) {
+                for (EquipmentSlot slot : EquipmentSlot.values()) worn.put(slot, mob.getItemBySlot(slot));
+            }
             do {
                 for (int i = 0; i < 64 && samples < SAMPLES; i++, samples++) sample();
             } while (samples < SAMPLES && System.nanoTime() < deadline);
@@ -102,8 +107,18 @@ final class MobEquipment {
         }
         nanos += System.nanoTime() - start;
         if (samples < SAMPLES) return false;
+        undress();
         add();
         return true;
+    }
+
+    private void undress() {
+        try {
+            worn.forEach(mob::setItemSlot);
+        } catch (RuntimeException | LinkageError e) {
+            MobsInfo.LOGGER.warn("Mobs Info could not take the rolled equipment off {}", id, e);
+            failed = true;
+        }
     }
 
     private void sample() throws ReflectiveOperationException {

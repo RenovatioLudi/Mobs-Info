@@ -76,11 +76,13 @@ public final class CodeDrops {
     private final Set<String> listed = new HashSet<>();
     private final Map<String, Long> totals = new LinkedHashMap<>();
     private final Map<String, Long> own = new HashMap<>();
-    private final Map<String, Long> looting = new HashMap<>();
-    private int rolls, lootingRolls;
+    private final Map<String, Long> plain = new HashMap<>(), looting = new HashMap<>();
+    private int rolls, plainRolls, lootingRolls;
     private boolean counted, failed;
     private List<SyncData.Drop> result;
-    /** Time spent in kills with the death event and in Looting III kills. */
+    /** The new items that {@link #checkLooting} has to decide on; null when there are none. */
+    private Set<String> lootingItems;
+    /** Time spent in kills with the death event and in the kills of the Looting check. */
     long deathNanos, lootingNanos;
 
     /** @param table the mob's drops from its loot table, which keep their chances */
@@ -91,31 +93,63 @@ public final class CodeDrops {
         for (SyncData.Drop d : table) listed.add(d.item + "#" + d.potion);
     }
 
+    /** A mob counted before, whose Looting check is still to be done. */
+    CodeDrops(String id, List<SyncData.Drop> counted, Set<String> lootingItems, Mob mob, ServerLevel level) {
+        this(id, List.of(), mob, level);
+        this.counted = true;
+        this.result = counted;
+        this.lootingItems = lootingItems;
+    }
+
     /** True when a simulation threw; what was counted up to then is used, but not saved. */
     boolean failed() {
         return failed;
     }
 
-    /** Kills the mob until {@code deadline} ({@link System#nanoTime}); true once {@link #result()} is complete. */
+    /**
+     * Kills the mob until {@code deadline} ({@link System#nanoTime}); true once {@link #result()} has every drop and its
+     * chance. Whether Looting adds to them is left to {@link #checkLooting}.
+     */
     boolean run(long deadline) {
         if (result != null) return true;
         long start = System.nanoTime();
-        if (!counted) {
-            deaths(deadline);
-            deathNanos += System.nanoTime() - start;
-            if (!counted) return false;
-            // only new items have a Looting line to decide, and only ones the drop code gives can gain from Looting
-            totals.keySet().removeAll(listed);
-            if (totals.isEmpty() || java.util.Collections.disjoint(totals.keySet(), own.keySet())) lootingRolls = ROLLS;
-            start = System.nanoTime();
-            if (start >= deadline && lootingRolls < ROLLS) return false;
-        }
-        if (lootingRolls < ROLLS) {
-            lootingKills(deadline);
-            lootingNanos += System.nanoTime() - start;
-            if (lootingRolls < ROLLS) return false;
+        deaths(deadline);
+        deathNanos += System.nanoTime() - start;
+        if (!counted) return false;
+        // only new items have a Looting line to decide, and only ones the drop code gives can gain from Looting
+        totals.keySet().removeAll(listed);
+        if (!totals.isEmpty() && !java.util.Collections.disjoint(totals.keySet(), own.keySet())) {
+            lootingItems = new java.util.LinkedHashSet<>(totals.keySet());
         }
         result = drops();
+        return true;
+    }
+
+    /** What {@link #checkLooting} still has to decide on, or null when there is nothing. */
+    Set<String> lootingItems() {
+        return lootingItems;
+    }
+
+    /**
+     * Kills the mob without and then with Looting III until {@code deadline}; true once the drops that Looting adds to
+     * are marked in {@link #result()}. Only after {@link #run} returned true.
+     */
+    boolean checkLooting(long deadline) {
+        if (lootingItems == null) return true;
+        long start = System.nanoTime();
+        // both halves run now, so a check made long after the count compares like with like
+        if (plainRolls < ROLLS) plainRolls = kills(deadline, 0, plain, plainRolls);
+        if (plainRolls >= ROLLS && System.nanoTime() < deadline) lootingRolls = kills(deadline, 3, looting, lootingRolls);
+        lootingNanos += System.nanoTime() - start;
+        if (lootingRolls < ROLLS) return false;
+        for (SyncData.Drop d : result) {
+            String item = d.item + "#" + d.potion;
+            if (!lootingItems.contains(item)) continue;
+            double base = plain.getOrDefault(item, 0L);
+            // a margin for the luck of the rolls
+            d.lootable = looting.getOrDefault(item, 0L) > base + 4 * Math.sqrt(base + 1);
+        }
+        lootingItems = null;
         return true;
     }
 
@@ -163,17 +197,18 @@ public final class CodeDrops {
     }
 
     /**
-     * The mob's own code killing with Looting III, to compare with what it gave without, as GTNH does for its Looting
-     * line. GTNH does not look for this in drops added by events, so no event is run here.
+     * The mob's own code killing, with no Looting or with Looting III, as GTNH does for its Looting line. GTNH does not
+     * look for this in drops added by events, so no event is run here. Returns the kills made so far.
      */
-    private void lootingKills(long deadline) {
+    private int kills(long deadline, int lootingLevel, Map<String, Long> into, int done) {
+        if (done >= ROLLS) return done;
         Capture c = new Capture();
         CAPTURE.set(c);
         ServerPlayer killer = null;
         try {
             killer = MobsInfo.fakePlayer.apply(level);
             DamageSource source = level.damageSources().playerAttack(killer);
-            killer.setItemInHand(InteractionHand.MAIN_HAND, lootingSword(level));
+            if (lootingLevel > 0) killer.setItemInHand(InteractionHand.MAIN_HAND, lootingSword(level));
             //#if >=26.1.2
             mob.setLastHurtByPlayer(killer, 100);
             //#else
@@ -181,22 +216,23 @@ public final class CodeDrops {
             //#endif
             do {
                 c.rolled.clear();
-                roll((LivingEntityDropsInvoker) mob, level, source, 3);
+                roll((LivingEntityDropsInvoker) mob, level, source, lootingLevel);
                 for (ItemStack stack : c.rolled) {
-                    if (!stack.isEmpty()) merge(looting, stack);
+                    if (!stack.isEmpty()) merge(into, stack);
                 }
-                lootingRolls++;
-            } while (lootingRolls < ROLLS && System.nanoTime() < deadline);
+                done++;
+            } while (done < ROLLS && System.nanoTime() < deadline);
         } catch (Exception | LinkageError e) {
             MobsInfo.LOGGER.warn("Mobs Info: could not simulate Looting for {}", id, e);
             failed = true;
             looting.clear();
-            lootingRolls = ROLLS;
+            done = lootingRolls = ROLLS;
         } finally {
             // the fake player is shared with other mods, so it holds the sword only while this runs
             if (killer != null) killer.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             CAPTURE.remove();
         }
+        return done;
     }
 
     private List<SyncData.Drop> drops() {
@@ -217,9 +253,6 @@ public final class CodeDrops {
             }
             d.count = count;
             d.chance = chance;
-            // a margin for the luck of the rolls
-            double base = own.getOrDefault(total.getKey(), 0L) * (double) ROLLS / rolls;
-            d.lootable = looting.getOrDefault(total.getKey(), 0L) > base + 4 * Math.sqrt(base + 1);
             d.type = e >= 0.05 ? SyncData.Drop.NORMAL : SyncData.Drop.RARE;
             out.add(d);
             MobsInfo.LOGGER.info("Mobs Info: {} drops {} from code ({}/10000)", id, d.item, chance);

@@ -66,6 +66,8 @@ public final class MobScanner {
             List<SyncData.Drop> table;
             CodeDrops code;
             MobEquipment equipment;
+            /** The page is counted, and only its Looting check is left. */
+            boolean lootingOnly;
         }
 
         private static final long SAVE_EVERY = 30_000_000_000L;
@@ -77,12 +79,15 @@ public final class MobScanner {
         private final Registry<Biome> biomes;
         private final Registry<net.minecraft.world.level.levelgen.structure.Structure> structures;
         private final Iterator<EntityType<?>> types;
+        /** The mobs still to be counted, and the Looting checks of pages somebody opened; what was asked for last first. */
         private final Deque<Job> jobs = new ArrayDeque<>();
         /** Mobs somebody asked for that are not counted yet, and those counted since the last {@link #answered()}. */
         private final Set<String> wanted = new HashSet<>();
         private final List<SyncData.Mob> answered = new ArrayList<>();
         /** The mobs counted by this scan, for a page that was built before the count was in. */
         private final Map<String, SyncData.Mob> finished = new HashMap<>();
+        /** The Looting checks left until somebody looks at the page. */
+        private final Map<String, Job> unchecked = new HashMap<>();
         private boolean changed;
         private DropCache cache;
         private long work, savedAt;
@@ -115,17 +120,28 @@ public final class MobScanner {
 
         /** Works for about {@code budget} nanoseconds (at least one step); true once every mob is counted. */
         public boolean run(long budget) {
-            if (done) return true;
             long start = System.nanoTime();
-            steps++;
             if (!ready) {
                 tables(start + budget);
             } else {
                 count(start + budget);
             }
-            work += System.nanoTime() - start;
-            if (ready && jobs.isEmpty()) finish();
+            if (!done) {
+                steps++;
+                work += System.nanoTime() - start;
+                if (ready && counted >= counting) finish();
+            }
             return done;
+        }
+
+        /** Whether every mob is counted. */
+        public boolean done() {
+            return done;
+        }
+
+        /** Whether there is nothing to do until somebody opens a page again. */
+        public boolean idle() {
+            return done && jobs.isEmpty() && answered.isEmpty();
         }
 
         /** Builds every page from the loot tables now, for the commands that need the whole mob list. */
@@ -143,20 +159,28 @@ public final class MobScanner {
             return data;
         }
 
-        /** Counts this mob next, or sends it again when it is already counted. */
+        /** Sends a counted mob again, and counts or checks next what its page still lacks. */
         public void want(String id) {
             SyncData.Mob already = finished.get(id);
-            if (already != null) {
-                answered.add(already);
-                return;
-            }
+            if (already != null) answered.add(already);
+            Job next = unchecked.get(id);
             for (Job job : jobs) {
-                if (!job.page.id.equals(id)) continue;
-                jobs.remove(job);
-                jobs.addFirst(job);
-                wanted.add(id);
-                return;
+                if (next == null && job.page.id.equals(id)) next = job;
             }
+            if (next == null) return;
+            jobs.remove(next);
+            jobs.addFirst(next);
+            wanted.add(id);
+        }
+
+        private Job addCheck(SyncData.Mob page, CodeDrops code) {
+            Job job = new Job();
+            job.page = page;
+            job.code = code;
+            job.lootingOnly = true;
+            page.lootingUnchecked = true;
+            unchecked.put(page.id, job);
+            return job;
         }
 
         /** Whether somebody is waiting for the mob being counted. */
@@ -200,7 +224,6 @@ public final class MobScanner {
             if (data.fishingEnabled) scanFishing(data, analyzer, server);
             if (data.villagerEnabled) VillagerScanner.scan(server, data);
             ready = true;
-            counting = jobs.size();
             savedAt = System.nanoTime();
             if (counting > 0) {
                 MobsInfo.LOGGER.info("Mobs Info: pages ready for {} mobs; counting the code drops of {}", data.mobs.size(),
@@ -225,12 +248,16 @@ public final class MobScanner {
             if (saved != null) {
                 complete(m, new ArrayList<>(m.drops), saved.code, saved.equipment);
                 if (m.drops.isEmpty() && !MobsInfoConfig.INCLUDE_EMPTY_MOBS) return;
+                if (saved.lootingItems != null) {
+                    addCheck(m, new CodeDrops(id, saved.code, saved.lootingItems, mob, server.overworld()));
+                }
             } else {
                 Job job = new Job();
                 job.page = m;
                 job.mob = mob;
                 job.table = new ArrayList<>(m.drops);
                 jobs.add(job);
+                counting++;
                 addSizeRule(m);
                 m.pending = true;
             }
@@ -242,35 +269,66 @@ public final class MobScanner {
             while (!jobs.isEmpty()) {
                 Job job = jobs.peekFirst();
                 try {
-                    if (job.code == null) {
-                        job.code = new CodeDrops(job.page.id, job.table, job.mob, server.overworld());
-                        job.equipment = new MobEquipment(job.page.id, job.mob);
+                    if (job.lootingOnly) {
+                        if (!job.code.checkLooting(deadline)) break;
+                        checked(job, !job.code.failed());
+                    } else {
+                        if (job.code == null) {
+                            job.code = new CodeDrops(job.page.id, job.table, job.mob, server.overworld());
+                            job.equipment = new MobEquipment(job.page.id, job.mob);
+                        }
+                        if (!job.code.run(deadline) || !job.equipment.run(deadline)) break;
+                        finish(job, job.code.result(), job.equipment.result(),
+                                !job.code.failed() && !job.equipment.failed());
                     }
-                    if (!job.code.run(deadline) || !job.equipment.run(deadline)) break;
-                    finish(job, job.code.result(), job.equipment.result(),
-                            !job.code.failed() && !job.equipment.failed());
                 } catch (RuntimeException | LinkageError e) {
                     MobsInfo.LOGGER.warn("Mobs Info could not count the drops of {}", job.page.id, e);
-                    finish(job, List.of(), List.of(), false);
+                    if (job.lootingOnly) {
+                        checked(job, false);
+                    } else {
+                        finish(job, List.of(), List.of(), false);
+                    }
                 }
                 if (System.nanoTime() >= deadline) break;
             }
-            if (System.nanoTime() - savedAt >= SAVE_EVERY && !jobs.isEmpty()) {
+            // what is left unsaved goes out when the server stops
+            if (System.nanoTime() - savedAt >= SAVE_EVERY) {
                 save();
                 savedAt = System.nanoTime();
-                MobsInfo.LOGGER.info("Mobs Info: counted the code drops of {} of {} mobs", counted, counting);
+                if (!done) MobsInfo.LOGGER.info("Mobs Info: counted the code drops of {} of {} mobs", counted, counting);
             }
+        }
+
+        private void checked(Job job, boolean keep) {
+            jobs.remove(job);
+            SyncData.Mob m = job.page;
+            unchecked.remove(m.id);
+            m.lootingUnchecked = false;
+            if (keep && cache != null) cache.checked(m.id);
+            finished.put(m.id, m);
+            changed = true;
+            if (wanted.remove(m.id)) answered.add(m);
         }
 
         private void finish(Job job, List<SyncData.Drop> code, List<SyncData.Drop> equipment, boolean keep) {
             jobs.remove(job);
             counted++;
             SyncData.Mob m = job.page;
-            if (keep) cache.put(m.id, code, equipment);
+            Set<String> lootingItems = job.code == null ? null : job.code.lootingItems();
+            if (keep) cache.put(m.id, code, equipment, lootingItems);
             complete(m, job.table, code, equipment);
+            // the Looting check triples the kills, so it waits until somebody looks at the page
+            Job check = lootingItems != null && !code.isEmpty() ? addCheck(m, job.code) : null;
             finished.put(m.id, m);
             changed = true;
-            if (wanted.remove(m.id)) answered.add(m);
+            if (wanted.remove(m.id)) {
+                // the drops go to whoever is looking now, and the Looting line follows
+                answered.add(m);
+                if (check != null) {
+                    jobs.addFirst(check);
+                    wanted.add(m.id);
+                }
+            }
             if (m.drops.isEmpty() && !MobsInfoConfig.INCLUDE_EMPTY_MOBS) data.mobs.remove(m);
             if (MobsInfoConfig.LOGGING_LEVEL > 0 && job.equipment != null) {
                 MobsInfo.LOGGER.info("Mobs Info: counted {}: {} ms of kills, {} ms of Looting III kills, {} ms of equipment",

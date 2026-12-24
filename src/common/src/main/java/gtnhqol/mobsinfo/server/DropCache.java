@@ -25,6 +25,7 @@ import java.util.Deque;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -48,6 +49,8 @@ final class DropCache {
     static final class Entry {
         List<SyncData.Drop> code;
         List<SyncData.Drop> equipment;
+        /** Set while nobody has looked at the page yet: the items its Looting check has to decide on. */
+        Set<String> lootingItems;
     }
 
     private static final class Saved {
@@ -207,11 +210,20 @@ final class DropCache {
         return e == null || e.code == null || e.equipment == null ? null : e;
     }
 
-    void put(String id, List<SyncData.Drop> code, List<SyncData.Drop> equipment) {
+    void put(String id, List<SyncData.Drop> code, List<SyncData.Drop> equipment, Set<String> lootingItems) {
         Entry e = new Entry();
         e.code = code;
         e.equipment = equipment;
+        e.lootingItems = lootingItems;
         mobs.put(id, e);
+        dirty = true;
+    }
+
+    /** The Looting check of a saved mob is done; its drops, which the page shares, are marked. */
+    void checked(String id) {
+        Entry e = mobs.get(id);
+        if (e == null) return;
+        e.lootingItems = null;
         dirty = true;
     }
 

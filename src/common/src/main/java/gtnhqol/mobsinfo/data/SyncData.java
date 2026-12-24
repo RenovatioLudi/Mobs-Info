@@ -100,6 +100,8 @@ public final class SyncData {
         public final List<Drop> drops = new ArrayList<>();
         /** The server is still counting what the code drops; {@link #drops} has the loot table's so far. */
         public boolean pending;
+        /** The drops are counted, but whether Looting adds to them is checked once somebody looks at the page. */
+        public boolean lootingUnchecked;
     }
 
     public byte[] toBytes() throws IOException {
@@ -123,6 +125,7 @@ public final class SyncData {
         out.writeBoolean(m.boss);
         out.writeBoolean(m.peaceful);
         out.writeBoolean(m.pending);
+        out.writeBoolean(m.lootingUnchecked);
         out.writeInt(m.spawns.size());
         for (String s : m.spawns) out.writeUTF(s);
         out.writeInt(m.drops.size());
@@ -150,6 +153,7 @@ public final class SyncData {
         m.boss = in.readBoolean();
         m.peaceful = in.readBoolean();
         m.pending = in.readBoolean();
+        m.lootingUnchecked = in.readBoolean();
         int s = in.readInt();
         for (int j = 0; j < s; j++) m.spawns.add(in.readUTF());
         int d = in.readInt();

@@ -155,7 +155,7 @@ public class MobCategory implements IRecipeCategory<MobPage> {
         // a viewer keeps drawing the page it opened after the finished one has replaced it
         boolean counted = page.mob.pending && !ClientState.sync.mobs.contains(page.mob);
         // being looked at: the server counts this mob before the others
-        if (page.unlocked && page.mob.pending && !counted) ClientState.want(page.mob.id);
+        if (page.unlocked && (page.mob.pending && !counted || page.mob.lootingUnchecked)) ClientState.want(page.mob.id);
         Gfx.blit(g, Gfx.MOB_TEX, 0, 0, 0, 0, MobPage.WIDTH, 105);
         MobPage.TextLayout text = Gfx.shift() ? page.shifted() : page.plain;
         int dy = Gfx.shift() ? page.shiftDown() : 0;
