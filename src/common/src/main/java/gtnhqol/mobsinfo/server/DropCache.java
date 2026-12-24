@@ -14,6 +14,7 @@ import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HexFormat;
 import java.util.List;
@@ -21,7 +22,9 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Stream;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.resources.IoSupplier;
 import net.minecraft.world.level.storage.LevelResource;
 
 /**
@@ -56,6 +59,7 @@ final class DropCache {
     private String key;
     private final Map<String, Entry> mobs = new TreeMap<>();
     private boolean dirty;
+    private boolean warned;
 
     /**
      * {@link #load} has to finish before the saved counts can be asked for.
@@ -72,7 +76,7 @@ final class DropCache {
         }
         MobsInfo.mods.get().stream().sorted().forEach(this::add);
         add("difficulty " + server.overworld().getDifficulty());
-        for (String folder : FOLDERS) unread.add(() -> resources(server, folder));
+        unread.add(() -> packs(server));
         Path game = MobsInfo.configDir.toAbsolutePath().getParent();
         for (String scripts : new String[] {"scripts", "kubejs/server_scripts", "kubejs/startup_scripts"}) {
             unread.add(() -> files(game.resolve(scripts)));
@@ -88,7 +92,13 @@ final class DropCache {
     boolean load(long deadline) {
         if (key != null) return true;
         while (!unread.isEmpty()) {
-            unread.pollFirst().run();
+            try {
+                unread.pollFirst().run();
+            } catch (RuntimeException | LinkageError e) { // another mod's pack or patch
+                if (!warned) MobsInfo.LOGGER.warn("Left some loot data out when checking the saved drop counts", e);
+                warned = true;
+                add("unreadable");
+            }
             if (System.nanoTime() >= deadline && !unread.isEmpty()) return false;
         }
         key = HexFormat.of().formatHex(digest.digest());
@@ -107,19 +117,40 @@ final class DropCache {
         return true;
     }
 
-    private void resources(MinecraftServer server, String folder) {
-        var found = server.getResourceManager().listResourceStacks(folder, location -> true);
-        found.entrySet().stream().sorted(java.util.Comparator.comparing(e -> e.getKey().toString()))
-                .forEach(e -> unread.add(() -> {
-                    add(e.getKey().toString());
-                    for (Resource resource : e.getValue()) {
-                        try (InputStream in = resource.open()) {
-                            digest.update(in.readAllBytes());
-                        } catch (IOException ex) {
-                            add("unreadable");
-                        }
-                    }
-                }));
+    /**
+     * Asks each data pack for its own files. The resource manager's merged listing is left alone because mods patch it,
+     * and Infernal Expansion's patch throws when loot folders are listed with every pack's copy.
+     */
+    private void packs(MinecraftServer server) {
+        server.getResourceManager().listPacks().forEach(pack -> unread.add(() -> {
+            add(pack.packId());
+            var meta = pack.getRootResource("pack.mcmeta"); // a pack's filter can hide other packs' files
+            if (meta != null) read(meta);
+            for (String namespace : pack.getNamespaces(PackType.SERVER_DATA).stream().sorted().toList()) {
+                for (String folder : FOLDERS) unread.add(() -> resources(pack, namespace, folder));
+            }
+        }));
+    }
+
+    private void resources(PackResources pack, String namespace, String folder) {
+        List<Map.Entry<String, IoSupplier<InputStream>>> found = new ArrayList<>();
+        pack.listResources(PackType.SERVER_DATA, namespace, folder,
+                (location, data) -> found.add(Map.entry(location.toString(), data)));
+        found.sort(Map.Entry.comparingByKey());
+        for (var file : found) {
+            unread.add(() -> {
+                add(file.getKey());
+                read(file.getValue());
+            });
+        }
+    }
+
+    private void read(IoSupplier<InputStream> data) {
+        try (InputStream in = data.get()) {
+            digest.update(in.readAllBytes());
+        } catch (IOException e) {
+            add("unreadable");
+        }
     }
 
     private void files(Path folder) {
