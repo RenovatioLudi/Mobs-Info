@@ -58,6 +58,11 @@ public final class CodeDrops {
         return true;
     }
 
+    /** True while a simulation runs on this thread, so what it sets off can be kept quiet. */
+    public static boolean simulating() {
+        return CAPTURE.get() != null;
+    }
+
     /** For the loaders that collect a death's drops for their event: what the drop code gave, before the event. */
     public static void own(Collection<ItemEntity> drops) {
         Capture c = CAPTURE.get();

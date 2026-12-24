@@ -7,8 +7,9 @@
 - Plain JEI works as before.
 - Large packs no longer freeze while the drops are counted. The pages show up first with the loot table drops, the
   server then counts the drops that mods add in code a little each tick, and the mob you are looking at goes first.
-- The counted drops are saved, so they are counted again only when your mods, loot data or pack scripts change.
+- The counted drops are saved, so they are counted again only when your mods, data packs or pack scripts change.
 - A mod's mob with no loot table no longer leaves every page empty.
+- Counting drops no longer lets other mods announce them in chat.
 - On Forge, using a mod's spawn egg now opens that mob's page, as vanilla eggs already did.
 
 ## 0.1.0

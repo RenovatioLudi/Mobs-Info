@@ -6,7 +6,9 @@
   "refmap": "mobsinfo.refmap.json",
   "mixins": [
     "LivingEntityDropsInvoker",
-    "ServerLevelCaptureMixin"
+    "PlayerListCaptureMixin",
+    "ServerLevelCaptureMixin",
+    "ServerPlayerCaptureMixin"
   ],
   "injectors": {
     "defaultRequire": 1
