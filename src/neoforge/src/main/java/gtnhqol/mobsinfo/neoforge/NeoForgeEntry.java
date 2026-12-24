@@ -27,7 +27,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 /**
- * The entry point on both sides: the config, the one packet, the server's hooks. The packet is optional: a client or a
+ * The entry point on both sides: the config, the packets, the server's hooks. The packets are optional: a client or a
  * server without Mobs Info can still connect, and nothing is sent to a side that lacks the channel.
  */
 @Mod(MobsInfo.MODID)
@@ -37,6 +37,7 @@ public final class NeoForgeEntry {
         MobsInfo.configDir = FMLPaths.CONFIGDIR.get();
         MobsInfoConfig.load(MobsInfo.configDir);
         MobsInfo.fakePlayer = FakePlayerFactory::getMinecraft;
+        MobsInfo.mods = () -> ModList.get().getMods().stream().map(m -> m.getModId() + " " + m.getVersion()).toList();
         MobsInfo.dropEvent = (mob, source, drop) -> {
             // What the drop code spawns is collected by the entity, as in a death, and shown to the event
             mob.captureDrops(new ArrayList<>());
@@ -46,6 +47,7 @@ public final class NeoForgeEntry {
             } finally {
                 drops = mob.captureDrops(null);
             }
+            CodeDrops.own(drops);
             // a cancelled event still leaves the mob's own drops listed, as in GTNH
             List<ItemEntity> own = List.copyOf(drops);
             boolean cancelled = CommonHooks.onLivingDrops(mob, source, drops, true);
@@ -78,5 +80,7 @@ public final class NeoForgeEntry {
         PayloadRegistrar registrar = event.registrar("1").optional();
         registrar.playToClient(Payloads.Data.TYPE, Payloads.Data.CODEC,
                 (payload, context) -> ClientHandlers.receive(payload.bytes()));
+        registrar.playToServer(Payloads.Want.TYPE, Payloads.Want.CODEC,
+                (payload, context) -> ServerState.want(payload.mob()));
     }
 }

@@ -8,6 +8,10 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+//#if <=1.20.1
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.minecraft.network.FriendlyByteBuf;
+//#endif
 //#if <=1.21.1
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 //#else
@@ -43,6 +47,18 @@ public final class FabricClient implements ClientModInitializer {
             byte[] bytes = Payloads.Data.read(buf).bytes(); // read now: the buffer is released after this call
             ClientState.receive(bytes);
         });
+        //#endif
+        //#if >=1.21.1
+        ClientState.ask = mob -> {
+            if (ClientPlayNetworking.canSend(Payloads.Want.TYPE)) ClientPlayNetworking.send(new Payloads.Want(mob));
+        };
+        //#else
+        ClientState.ask = mob -> {
+            if (!ClientPlayNetworking.canSend(Payloads.ID)) return;
+            FriendlyByteBuf buf = PacketByteBufs.create();
+            new Payloads.Want(mob).write(buf);
+            ClientPlayNetworking.send(Payloads.ID, buf);
+        };
         //#endif
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             while (open.consumeClick()) ClientState.open.run();

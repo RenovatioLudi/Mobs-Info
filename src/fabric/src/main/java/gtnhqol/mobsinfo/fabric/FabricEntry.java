@@ -31,13 +31,17 @@ public final class FabricEntry implements ModInitializer {
         MobsInfo.configDir = FabricLoader.getInstance().getConfigDir();
         MobsInfoConfig.load(MobsInfo.configDir);
         MobsInfo.fakePlayer = FakePlayer::get;
+        MobsInfo.mods = () -> FabricLoader.getInstance().getAllMods().stream()
+                .map(m -> m.getMetadata().getId() + " " + m.getMetadata().getVersion().getFriendlyString()).toList();
         MobsInfo.modName = id -> FabricLoader.getInstance().getModContainer(id)
                 .map(c -> c.getMetadata().getName()).orElse(id);
 
         //#if >=26.1.2
         PayloadTypeRegistry.clientboundPlay().register(Payloads.Data.TYPE, Payloads.Data.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(Payloads.Want.TYPE, Payloads.Want.CODEC);
         //#elif >=1.21.1
         PayloadTypeRegistry.playS2C().register(Payloads.Data.TYPE, Payloads.Data.CODEC);
+        PayloadTypeRegistry.playC2S().register(Payloads.Want.TYPE, Payloads.Want.CODEC);
         //#endif
 
         //#if >=1.21.1
@@ -52,6 +56,16 @@ public final class FabricEntry implements ModInitializer {
             new Payloads.Data(bytes).write(buf);
             ServerPlayNetworking.send(player, Payloads.ID, buf);
         };
+        //#endif
+
+        //#if >=1.21.1
+        ServerPlayNetworking.registerGlobalReceiver(Payloads.Want.TYPE,
+                (payload, context) -> ServerState.want(payload.mob()));
+        //#else
+        ServerPlayNetworking.registerGlobalReceiver(Payloads.ID, (server, player, handler, buf, sender) -> {
+            String mob = Payloads.Want.read(buf).mob(); // read now: the buffer is released after this call
+            server.execute(() -> ServerState.want(mob));
+        });
         //#endif
 
         ServerLifecycleEvents.SERVER_STARTED.register(ServerState::onServerStarted);

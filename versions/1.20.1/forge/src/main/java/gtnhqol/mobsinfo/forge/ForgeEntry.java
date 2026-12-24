@@ -27,7 +27,7 @@ import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.fml.loading.FMLPaths;
 
 /**
- * The Forge 1.20.1 entry point on both sides: the config, the one packet and the server's hooks. The packet is
+ * The Forge 1.20.1 entry point on both sides: the config, the packets and the server's hooks. The packets are
  * optional: a client or a server without Mobs Info can still connect, and nothing is sent to a side that lacks it.
  */
 @Mod(MobsInfo.MODID)
@@ -42,6 +42,7 @@ public final class ForgeEntry {
         MobsInfo.configDir = FMLPaths.CONFIGDIR.get();
         MobsInfoConfig.load(MobsInfo.configDir);
         MobsInfo.fakePlayer = FakePlayerFactory::getMinecraft;
+        MobsInfo.mods = () -> ModList.get().getMods().stream().map(m -> m.getModId() + " " + m.getVersion()).toList();
         MobsInfo.dropEvent = (mob, source, drop) -> {
             // What the drop code spawns is collected by the entity, as in a death, and shown to the event
             mob.captureDrops(new ArrayList<>());
@@ -51,6 +52,7 @@ public final class ForgeEntry {
             } finally {
                 drops = mob.captureDrops(null);
             }
+            CodeDrops.own(drops);
             // a cancelled event still leaves the mob's own drops listed, as in GTNH
             List<ItemEntity> own = List.copyOf(drops);
             boolean cancelled = ForgeHooks.onLivingDrops(mob, source, drops, 0, true);

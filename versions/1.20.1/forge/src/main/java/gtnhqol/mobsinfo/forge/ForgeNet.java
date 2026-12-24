@@ -3,6 +3,7 @@ package gtnhqol.mobsinfo.forge;
 import gtnhqol.mobsinfo.MobsInfo;
 import gtnhqol.mobsinfo.client.ClientState;
 import gtnhqol.mobsinfo.net.Payloads;
+import gtnhqol.mobsinfo.server.ServerState;
 import io.netty.buffer.Unpooled;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.Packet;
@@ -14,13 +15,13 @@ import net.minecraftforge.network.event.EventNetworkChannel;
 import org.apache.commons.lang3.tuple.Pair;
 
 /**
- * The packet on Forge 1.20.1: one event channel named after the packet's id. It accepts any remote version and a
+ * The packets on Forge 1.20.1: one event channel named after their id. It accepts any remote version and a
  * missing channel too, so a client or a server without Mobs Info still connects.
  */
 final class ForgeNet {
 
     private static final String PROTOCOL = "1";
-    private static EventNetworkChannel channel;
+    static EventNetworkChannel channel;
 
     private ForgeNet() {}
 
@@ -31,6 +32,12 @@ final class ForgeNet {
             context.setPacketHandled(true);
             byte[] bytes = Payloads.Data.read(event.getPayload()).bytes(); // read now: the buffer is released after this call
             context.enqueueWork(() -> ClientState.receive(bytes));
+        });
+        channel.addListener((NetworkEvent.ClientCustomPayloadEvent event) -> {
+            NetworkEvent.Context context = event.getSource().get();
+            context.setPacketHandled(true);
+            String mob = Payloads.Want.read(event.getPayload()).mob(); // read now, as above
+            context.enqueueWork(() -> ServerState.want(mob));
         });
         MobsInfo.toPlayer = (player, bytes) -> {
             if (!channel.isRemotePresent(player.connection.connection)) return;

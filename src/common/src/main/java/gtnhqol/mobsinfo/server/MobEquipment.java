@@ -19,7 +19,7 @@ import net.minecraft.world.item.ItemStack;
 /**
  * GTNH's Additional drops: what a mob may carry, times the 8.5 % equipment drop chance (MobRecipeLoader). Only mobs
  * that override the vanilla equipment method count, as in GTNH. The equipment is rolled {@link #SAMPLES} times with a
- * fixed seed.
+ * fixed seed, over more than one tick when that takes long.
  */
 final class MobEquipment {
 
@@ -29,8 +29,6 @@ final class MobEquipment {
 
     /** Mob's methods of the shape (RandomSource, DifficultyInstance) -> void: the equipment roll (found by shape, not name). */
     private static final List<Method> METHODS = methods();
-
-    private MobEquipment() {}
 
     private static List<Method> methods() {
         List<Method> out = new ArrayList<>();
@@ -58,29 +56,70 @@ final class MobEquipment {
         return false;
     }
 
-    static void add(SyncData.Mob out, Mob mob) {
-        if (!overrides(mob.getClass())) return;
-        RandomSource random = RandomSource.create(SEED);
-        DifficultyInstance difficulty = new DifficultyInstance(Difficulty.NORMAL, 0L, 0L, 0f);
-        Map<EquipmentSlot, Map<String, Integer>> seen = new LinkedHashMap<>();
-        Map<String, Boolean> damageable = new LinkedHashMap<>();
-        try {
-            for (int i = 0; i < SAMPLES; i++) {
-                for (EquipmentSlot slot : EquipmentSlot.values()) mob.setItemSlot(slot, ItemStack.EMPTY);
-                for (Method m : METHODS) m.invoke(mob, random, difficulty);
-                for (EquipmentSlot slot : EquipmentSlot.values()) {
-                    ItemStack stack = mob.getItemBySlot(slot);
-                    if (stack.isEmpty()) continue;
-                    String id = String.valueOf(BuiltInRegistries.ITEM.getKey(stack.getItem()));
-                    seen.computeIfAbsent(slot, s -> new LinkedHashMap<>()).merge(id, 1, Integer::sum);
-                    damageable.put(id, stack.isDamageableItem());
-                }
-            }
-        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-            MobsInfo.LOGGER.warn("Mobs Info could not roll the equipment of {}", out.id, e);
-            return;
+    private final String id;
+    private final Mob mob;
+    private final RandomSource random = RandomSource.create(SEED);
+    private final DifficultyInstance difficulty = new DifficultyInstance(Difficulty.NORMAL, 0L, 0L, 0f);
+    private final Map<EquipmentSlot, Map<String, Integer>> seen = new LinkedHashMap<>();
+    private final Map<String, Boolean> damageable = new LinkedHashMap<>();
+    private final List<SyncData.Drop> result = new ArrayList<>();
+    private int samples;
+    private boolean failed;
+    /** Time spent rolling equipment. */
+    long nanos;
+
+    MobEquipment(String id, Mob mob) {
+        this.id = id;
+        this.mob = mob;
+        if (!overrides(mob.getClass())) samples = SAMPLES;
+    }
+
+    boolean failed() {
+        return failed;
+    }
+
+    /** The Additional drops; only after {@link #run} returned true. */
+    List<SyncData.Drop> result() {
+        return result;
+    }
+
+    /** Rolls until {@code deadline} ({@link System#nanoTime}); true once every sample is in. */
+    boolean run(long deadline) {
+        if (samples >= SAMPLES) {
+            if (result.isEmpty()) add();
+            return true;
         }
-        boolean witherSkeleton = out.id.equals("minecraft:wither_skeleton");
+        long start = System.nanoTime();
+        try {
+            do {
+                for (int i = 0; i < 64 && samples < SAMPLES; i++, samples++) sample();
+            } while (samples < SAMPLES && System.nanoTime() < deadline);
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            MobsInfo.LOGGER.warn("Mobs Info could not roll the equipment of {}", id, e);
+            failed = true;
+            seen.clear();
+            samples = SAMPLES;
+        }
+        nanos += System.nanoTime() - start;
+        if (samples < SAMPLES) return false;
+        add();
+        return true;
+    }
+
+    private void sample() throws ReflectiveOperationException {
+        for (EquipmentSlot slot : EquipmentSlot.values()) mob.setItemSlot(slot, ItemStack.EMPTY);
+        for (Method m : METHODS) m.invoke(mob, random, difficulty);
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            ItemStack stack = mob.getItemBySlot(slot);
+            if (stack.isEmpty()) continue;
+            String item = String.valueOf(BuiltInRegistries.ITEM.getKey(stack.getItem()));
+            seen.computeIfAbsent(slot, s -> new LinkedHashMap<>()).merge(item, 1, Integer::sum);
+            damageable.put(item, stack.isDamageableItem());
+        }
+    }
+
+    private void add() {
+        boolean witherSkeleton = id.equals("minecraft:wither_skeleton");
         for (EquipmentSlot slot : EquipmentSlot.values()) {
             Map<String, Integer> items = seen.get(slot);
             if (items == null) continue;
@@ -89,10 +128,10 @@ final class MobEquipment {
                 boolean hand = slot == EquipmentSlot.MAINHAND;
                 // GTNH: a plain and an enchanted entry, split 75/25 for the hand and 50/50 for armour
                 if (witherSkeleton) {
-                    out.drops.add(drop(e.getKey(), p, -1, damageable.get(e.getKey())));
+                    result.add(drop(e.getKey(), p, -1, damageable.get(e.getKey())));
                 } else {
-                    out.drops.add(drop(e.getKey(), p * (hand ? 0.75 : 0.5), -1, damageable.get(e.getKey())));
-                    out.drops.add(drop(e.getKey(), p * (hand ? 0.25 : 0.5), 14, damageable.get(e.getKey())));
+                    result.add(drop(e.getKey(), p * (hand ? 0.75 : 0.5), -1, damageable.get(e.getKey())));
+                    result.add(drop(e.getKey(), p * (hand ? 0.25 : 0.5), 14, damageable.get(e.getKey())));
                 }
             }
         }

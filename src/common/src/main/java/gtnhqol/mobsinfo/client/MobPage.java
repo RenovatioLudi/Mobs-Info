@@ -40,6 +40,8 @@ public final class MobPage implements Zoom.Target {
     public static final class TextLayout {
         public final List<Line> lines = new ArrayList<>();
         public int itemsYStart;
+        /** The "still counting" line of a pending page, and the line that takes its place once the count is in. */
+        public final List<Line> counting = new ArrayList<>(), counted = new ArrayList<>();
         /** The hover rectangle of the spawn line: x, y, width, height; null when there is none. */
         public int[] spawnRect;
         public List<String> spawnTip = List.of();
@@ -168,6 +170,15 @@ public final class MobPage implements Zoom.Target {
                 for (String p : allPlaces) if (!mob.spawns.contains(p)) others.add(p);
                 t.spawnTip = places(others);
             }
+        }
+        if (mob.pending) {
+            for (String s : wrap(I18n.get("mobsinfo.mobhandler.counting"), WIDTH - x)) {
+                t.counting.add(new Line(s, x, y + ys * (t.counting.size() + 1), COLOR_DEFAULT));
+            }
+            for (String s : wrap(I18n.get("mobsinfo.mobhandler.counted"), WIDTH - x)) {
+                t.counted.add(new Line(s, x, y + ys * (t.counted.size() + 1), COLOR_POSITIVE));
+            }
+            y += ys * Math.max(t.counting.size(), t.counted.size());
         }
         y += ys;
         t.itemsYStart = Math.max(y, ITEMS_Y_MIN);

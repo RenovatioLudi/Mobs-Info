@@ -7,12 +7,17 @@ import gtnhqol.mobsinfo.MobsInfoConfig;
 import gtnhqol.mobsinfo.data.Stacks;
 import gtnhqol.mobsinfo.data.SyncData;
 import java.io.Reader;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import net.minecraft.core.Registry;
@@ -46,23 +51,48 @@ public final class MobScanner {
     private MobScanner() {}
 
     /**
-     * The whole scan, cut into steps of one mob each so that a server can spread it over its ticks instead of holding
-     * up the world's start. The steps run in the same order either way, so the result is the same.
+     * The whole scan, cut into short runs so that a server can spread it over its ticks. First every mob's page is built
+     * from its loot table, which is quick. Then the drops that exist only in code are counted mob by mob, which in a large
+     * pack takes seconds for each; a mob whose page somebody is looking at goes first.
      */
     public static final class Scan {
 
+        /** A mob whose code drops are not counted yet. */
+        private static final class Job {
+            SyncData.Mob page;
+            /** The mob the page was read from. A new one could be another variant, with another loot table. */
+            Mob mob;
+            /** The page's drops from the loot table. */
+            List<SyncData.Drop> table;
+            CodeDrops code;
+            MobEquipment equipment;
+        }
+
+        private static final long SAVE_EVERY = 30_000_000_000L;
+
         private final MinecraftServer server;
+        private final boolean recount;
         private final SyncData data = new SyncData();
         private final LootAnalyzer analyzer;
         private final Registry<Biome> biomes;
         private final Registry<net.minecraft.world.level.levelgen.structure.Structure> structures;
         private final Iterator<EntityType<?>> types;
-        private long work;
-        private int steps;
-        private boolean done;
+        private final Deque<Job> jobs = new ArrayDeque<>();
+        /** Mobs somebody asked for that are not counted yet, and those counted since the last {@link #answered()}. */
+        private final Set<String> wanted = new HashSet<>();
+        private final List<SyncData.Mob> answered = new ArrayList<>();
+        /** The mobs counted by this scan, for a page that was built before the count was in. */
+        private final Map<String, SyncData.Mob> finished = new HashMap<>();
+        private boolean changed;
+        private DropCache cache;
+        private long work, savedAt;
+        private int steps, counting, counted;
+        private boolean ready, done;
 
-        public Scan(MinecraftServer server) {
+        /** @param recount count every mob again instead of using what was saved */
+        public Scan(MinecraftServer server, boolean recount) {
             this.server = server;
+            this.recount = recount;
             data.mobEnabled = MobsInfoConfig.MOB_HANDLER_ENABLED;
             data.villagerEnabled = MobsInfoConfig.VILLAGER_ENABLED;
             data.fishingEnabled = MobsInfoConfig.FISHING_ENABLED;
@@ -83,33 +113,196 @@ public final class MobScanner {
             types = data.mobEnabled ? BuiltInRegistries.ENTITY_TYPE.iterator() : Collections.emptyIterator();
         }
 
-        /** Works for about {@code budget} nanoseconds (at least one step) and returns the data once it is complete. */
-        public SyncData run(long budget) {
+        /** Works for about {@code budget} nanoseconds (at least one step); true once every mob is counted. */
+        public boolean run(long budget) {
+            if (done) return true;
             long start = System.nanoTime();
             steps++;
-            while (!done) {
-                if (types.hasNext()) {
-                    scanMob(server, data, analyzer, types.next(), biomes, structures);
-                } else {
-                    data.mobs.sort(Comparator.comparing((SyncData.Mob x) -> x.id));
-                    if (data.fishingEnabled) scanFishing(data, analyzer, server);
-                    if (data.villagerEnabled) VillagerScanner.scan(server, data);
-                    done = true;
-                }
-                if (System.nanoTime() - start >= budget) break;
+            if (!ready) {
+                tables(start + budget);
+            } else {
+                count(start + budget);
             }
             work += System.nanoTime() - start;
-            if (!done) return null;
+            if (ready && jobs.isEmpty()) finish();
+            return done;
+        }
+
+        /** Builds every page from the loot tables now, for the commands that need the whole mob list. */
+        public void finishTables() {
+            if (!ready) tables(Long.MAX_VALUE);
+        }
+
+        /** Whether the pages are there, with or without their code drops. */
+        public boolean ready() {
+            return ready;
+        }
+
+        /** The pages; pages still to be counted are marked {@link SyncData.Mob#pending}. */
+        public SyncData data() {
+            return data;
+        }
+
+        /** Counts this mob next, or sends it again when it is already counted. */
+        public void want(String id) {
+            SyncData.Mob already = finished.get(id);
+            if (already != null) {
+                answered.add(already);
+                return;
+            }
+            for (Job job : jobs) {
+                if (!job.page.id.equals(id)) continue;
+                jobs.remove(job);
+                jobs.addFirst(job);
+                wanted.add(id);
+                return;
+            }
+        }
+
+        /** Whether somebody is waiting for the mob being counted. */
+        public boolean waitedFor() {
+            return !jobs.isEmpty() && wanted.contains(jobs.peekFirst().page.id);
+        }
+
+        /** Whether any page changed since the last call. */
+        public boolean changed() {
+            boolean was = changed;
+            changed = false;
+            return was;
+        }
+
+        /** The asked-for mobs counted since the last call. */
+        public List<SyncData.Mob> answered() {
+            List<SyncData.Mob> out = new ArrayList<>(answered);
+            answered.clear();
+            return out;
+        }
+
+        /** Keeps what has been counted so far. */
+        public void save() {
+            if (cache != null) cache.save();
+        }
+
+        private void tables(long deadline) {
+            if (cache == null && data.mobEnabled) cache = new DropCache(server, recount);
+            if (cache != null && !cache.load(deadline)) return;
+            while (types.hasNext()) {
+                EntityType<?> type = types.next();
+                try {
+                    scanMob(type);
+                } catch (RuntimeException | LinkageError e) {
+                    // one mod's mob that cannot be read must not leave every page out
+                    MobsInfo.LOGGER.warn("Mobs Info could not read {}", BuiltInRegistries.ENTITY_TYPE.getKey(type), e);
+                }
+                if (System.nanoTime() >= deadline) return;
+            }
+            data.mobs.sort(Comparator.comparing((SyncData.Mob x) -> x.id));
+            if (data.fishingEnabled) scanFishing(data, analyzer, server);
+            if (data.villagerEnabled) VillagerScanner.scan(server, data);
+            ready = true;
+            counting = jobs.size();
+            savedAt = System.nanoTime();
+            if (counting > 0) {
+                MobsInfo.LOGGER.info("Mobs Info: pages ready for {} mobs; counting the code drops of {}", data.mobs.size(),
+                        counting);
+            }
+        }
+
+        private void scanMob(EntityType<?> type) {
+            String id = String.valueOf(BuiltInRegistries.ENTITY_TYPE.getKey(type));
+            if (MobsInfoConfig.MOB_BLACKLIST.contains(id) || !type.canSummon()) return;
+            Mob mob = create(server, type);
+            if (mob == null) return;
+            SyncData.Mob m = new SyncData.Mob();
+            m.id = id;
+            m.maxHealth = mob.getMaxHealth();
+            m.peaceful = !(mob instanceof Enemy);
+            m.boss = mob instanceof WitherBoss || mob instanceof EnderDragon || isBossTagged(type);
+            JsonObject table = lootTableOf(server, type, mob);
+            if (table != null) addDrops(m, analyzer.analyze(table));
+            addSpawns(m, type, biomes, structures);
+            DropCache.Entry saved = cache.get(id);
+            if (saved != null) {
+                complete(m, new ArrayList<>(m.drops), saved.code, saved.equipment);
+                if (m.drops.isEmpty() && !MobsInfoConfig.INCLUDE_EMPTY_MOBS) return;
+            } else {
+                Job job = new Job();
+                job.page = m;
+                job.mob = mob;
+                job.table = new ArrayList<>(m.drops);
+                jobs.add(job);
+                addSizeRule(m);
+                m.pending = true;
+            }
+            data.mobs.add(m);
+            if (MobsInfoConfig.LOGGING_LEVEL > 0) MobsInfo.LOGGER.info("Mapped {}", id);
+        }
+
+        private void count(long deadline) {
+            while (!jobs.isEmpty()) {
+                Job job = jobs.peekFirst();
+                try {
+                    if (job.code == null) {
+                        job.code = new CodeDrops(job.page.id, job.table, job.mob, server.overworld());
+                        job.equipment = new MobEquipment(job.page.id, job.mob);
+                    }
+                    if (!job.code.run(deadline) || !job.equipment.run(deadline)) break;
+                    finish(job, job.code.result(), job.equipment.result(),
+                            !job.code.failed() && !job.equipment.failed());
+                } catch (RuntimeException | LinkageError e) {
+                    MobsInfo.LOGGER.warn("Mobs Info could not count the drops of {}", job.page.id, e);
+                    finish(job, List.of(), List.of(), false);
+                }
+                if (System.nanoTime() >= deadline) break;
+            }
+            if (System.nanoTime() - savedAt >= SAVE_EVERY && !jobs.isEmpty()) {
+                save();
+                savedAt = System.nanoTime();
+                MobsInfo.LOGGER.info("Mobs Info: counted the code drops of {} of {} mobs", counted, counting);
+            }
+        }
+
+        private void finish(Job job, List<SyncData.Drop> code, List<SyncData.Drop> equipment, boolean keep) {
+            jobs.remove(job);
+            counted++;
+            SyncData.Mob m = job.page;
+            if (keep) cache.put(m.id, code, equipment);
+            complete(m, job.table, code, equipment);
+            finished.put(m.id, m);
+            changed = true;
+            if (wanted.remove(m.id)) answered.add(m);
+            if (m.drops.isEmpty() && !MobsInfoConfig.INCLUDE_EMPTY_MOBS) data.mobs.remove(m);
+            if (MobsInfoConfig.LOGGING_LEVEL > 0 && job.equipment != null) {
+                MobsInfo.LOGGER.info("Mobs Info: counted {}: {} ms of kills, {} ms of Looting III kills, {} ms of equipment",
+                        m.id, job.code.deathNanos / 1000000, job.code.lootingNanos / 1000000,
+                        job.equipment.nanos / 1000000);
+            }
+        }
+
+        private void finish() {
+            done = true;
+            save();
             MobsInfo.LOGGER.info("Mobs Info: mapped {} mobs, {} fishing items, {} professions in {} ms over {} ticks",
                     data.mobs.size(), data.fishing.size(), data.villagers.size(), work / 1000000, steps);
-            return data;
         }
     }
 
-    private static void scanMob(MinecraftServer server, SyncData data, LootAnalyzer analyzer, EntityType<?> type,
-            Registry<Biome> biomes, Registry<net.minecraft.world.level.levelgen.structure.Structure> structures) {
-        String id = String.valueOf(BuiltInRegistries.ENTITY_TYPE.getKey(type));
-        if (MobsInfoConfig.MOB_BLACKLIST.contains(id) || !type.canSummon()) return;
+    /** The finished page: the loot table's drops, then what the code adds, then what the mob may carry. */
+    private static void complete(SyncData.Mob m, List<SyncData.Drop> table, List<SyncData.Drop> code,
+            List<SyncData.Drop> equipment) {
+        m.drops.clear();
+        m.drops.addAll(table);
+        if (!code.isEmpty()) {
+            m.drops.addAll(code);
+            m.drops.sort(Comparator.comparingInt((SyncData.Drop d) -> d.type));
+        }
+        addSizeRule(m);
+        m.drops.addAll(equipment);
+        m.pending = false;
+    }
+
+    /** A mob of this type that is in no world's entity list, or null when the type is no mob or cannot be made. */
+    private static Mob create(MinecraftServer server, EntityType<?> type) {
         Entity entity;
         try {
             //#if >=26.2
@@ -122,24 +315,11 @@ public final class MobScanner {
             entity = type.create(server.overworld());
             //#endif
         } catch (RuntimeException | LinkageError e) {
-            return;
+            return null;
         }
-        if (!(entity instanceof Mob mob)) return;
+        if (!(entity instanceof Mob mob)) return null;
         Stacks.size(mob);
-        SyncData.Mob m = new SyncData.Mob();
-        m.id = id;
-        m.maxHealth = mob.getMaxHealth();
-        m.peaceful = !(mob instanceof Enemy);
-        m.boss = mob instanceof WitherBoss || mob instanceof EnderDragon || isBossTagged(type);
-        JsonObject table = lootTableOf(server, type, mob);
-        if (table != null) addDrops(m, analyzer.analyze(table));
-        CodeDrops.add(m, mob, server.overworld());
-        addSizeRule(m);
-        MobEquipment.add(m, mob);
-        if (m.drops.isEmpty() && !MobsInfoConfig.INCLUDE_EMPTY_MOBS) return;
-        addSpawns(m, type, biomes, structures);
-        data.mobs.add(m);
-        if (MobsInfoConfig.LOGGING_LEVEL > 0) MobsInfo.LOGGER.info("Mapped {}", id);
+        return mob;
     }
 
     /** The three fishing categories, each a table of its own (GTNH: FishingHooks.fish, junk, treasure; 85, 10 and 5 %). */
@@ -217,6 +397,7 @@ public final class MobScanner {
             if (!d.item.equals(item)) continue;
             // the table states the size as an entity condition, which this line replaces
             d.notes.removeIf(n -> n.startsWith("mobsinfo.note.entity"));
+            d.notes.remove(key);
             d.notes.add(0, key);
             // GTNH lists it first
             m.drops.remove(d);
@@ -312,9 +493,11 @@ public final class MobScanner {
         return readTable(server, key.get().identifier().toString());
         //#elif >=1.21.1
         // asked of the mob itself: before 26 a sheep's table goes by its colour
-        return readTable(server, mob.getLootTable().location().toString());
+        var table = mob.getLootTable();
+        return table == null ? null : readTable(server, table.location().toString()); // some mods' mobs have none
         //#else
-        return readTable(server, mob.getLootTable().toString());
+        var table = mob.getLootTable();
+        return table == null ? null : readTable(server, table.toString()); // some mods' mobs have none
         //#endif
     }
 

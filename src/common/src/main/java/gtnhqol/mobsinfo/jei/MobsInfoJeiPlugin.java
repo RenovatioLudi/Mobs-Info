@@ -6,6 +6,7 @@ import gtnhqol.mobsinfo.client.FishingPage;
 import gtnhqol.mobsinfo.client.MobPage;
 import gtnhqol.mobsinfo.client.VillagerPage;
 import gtnhqol.mobsinfo.data.Stacks;
+import gtnhqol.mobsinfo.data.SyncData;
 import java.util.ArrayList;
 import java.util.List;
 import mezz.jei.api.IModPlugin;
@@ -130,8 +131,12 @@ public final class MobsInfoJeiPlugin implements IModPlugin {
     private static void refresh() {
         if (runtime == null) return;
         // the killed list changes nothing unless hidden mode locks pages, and older NEI Rewrite builds cannot take pages back
-        if (lastSync == ClientState.sync && !ClientState.sync.hidden) return;
         IRecipeManager manager = runtime.getRecipeManager();
+        if (lastSync == ClientState.sync && !ClientState.sync.hidden) {
+            replace(manager);
+            return;
+        }
+        ClientState.REPLACED.clear();
         if (!mobs.isEmpty()) manager.hideRecipes(MobCategory.TYPE, mobs);
         mobs = ClientState.sync.mobEnabled ? ClientState.buildMobPages() : new ArrayList<>();
         MobCategory.height = 105;
@@ -153,6 +158,28 @@ public final class MobsInfoJeiPlugin implements IModPlugin {
         for (FishingPage p : fishing) FishingCategory.height = Math.max(FishingCategory.height, p.height);
         if (!villagers.isEmpty()) manager.addRecipes(VillagerCategory.TYPE, villagers);
         if (!fishing.isEmpty()) manager.addRecipes(FishingCategory.TYPE, fishing);
+    }
+
+    /**
+     * Swaps in the pages the server has finished one at a time. A swapped page moves to the end of its category until the
+     * whole data arrives again: rebuilding every page for each one would leave the viewer holding thousands of hidden ones.
+     */
+    private static void replace(IRecipeManager manager) {
+        if (ClientState.REPLACED.isEmpty()) return;
+        var places = ClientState.allPlaces();
+        for (SyncData.Mob mob : ClientState.sync.mobs) {
+            if (!ClientState.REPLACED.contains(mob.id)) continue;
+            for (int i = 0; i < mobs.size(); i++) {
+                if (!mobs.get(i).mob.id.equals(mob.id)) continue;
+                MobPage page = new MobPage(mob, ClientState.isUnlocked(mob.id), places);
+                manager.hideRecipes(MobCategory.TYPE, List.of(mobs.get(i)));
+                MobCategory.height = Math.max(MobCategory.height, page.height);
+                manager.addRecipes(MobCategory.TYPE, List.of(page));
+                mobs.set(i, page);
+                break;
+            }
+        }
+        ClientState.REPLACED.clear();
     }
 
     /** NEI Rewrite scrolls a tall page. JEI cuts it off, so there only the rows that fit its window are shown. */
