@@ -38,6 +38,12 @@ public final class MobsInfo {
     public static java.util.function.Supplier<java.util.List<String>> mods = java.util.List::of;
     /** The player a simulated kill is credited to. Set by the loader. */
     public static Function<net.minecraft.server.level.ServerLevel, ServerPlayer> fakePlayer;
+    //#if >=26.1.2
+    //#else
+    /** A mob's spawn egg, or null. Forge keeps the eggs of other mods apart from the game's own. */
+    public static Function<net.minecraft.world.entity.EntityType<?>, net.minecraft.world.item.SpawnEggItem> spawnEgg =
+            net.minecraft.world.item.SpawnEggItem::byId;
+    //#endif
     /** Runs a mob's drop code with the loader's death-drop event around it, if the loader has one. */
     public static DropEvent dropEvent = (mob, source, drop) -> drop.run();
 
