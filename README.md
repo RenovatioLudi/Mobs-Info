@@ -1,5 +1,7 @@
 # Mobs Info
 
+[![CurseForge downloads](https://cf.way2muchnoise.eu/1891204.svg)](https://www.curseforge.com/minecraft/mc-mods/mobs-info-modern)
+
 Mobs Info adds Mob Info, Villager Trades and Fishing pages to JEI (or NEI Rewrite) for Minecraft 1.20.1 (Forge, Fabric) and 1.21.1, 26.1.2, 26.2,
 26.3 and 26.4 (NeoForge, Fabric). It is a port of GTNewHorizons/Mobs-Info at tag 0.6.0-GTNH. Not affiliated with the
 GTNH team.
