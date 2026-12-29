@@ -26,8 +26,38 @@ public final class Gfx {
         return String.format("%." + places + "f", value);
     }
 
+    /** A percentage as GTNH writes it (TranslationHelper): the smaller it is, the more decimals. */
+    public static String percent(double value) {
+        return dec(value, value > 0.05 || value == 0 ? 2 : value > 0.0005 ? 4 : 8);
+    }
 
     private Gfx() {}
+
+    /**
+     * GTNH's four page colours, which a resource pack changes with a lang entry
+     * {@code color.resource.mobsinfo.<name>=AARRGGBB} (GTNHLib ColorResource).
+     */
+    private static int themed(int argb) {
+        String name = switch (argb) {
+            case MobPage.COLOR_DEFAULT -> "textDefault";
+            case MobPage.COLOR_DANGER -> "textDanger";
+            case MobPage.COLOR_BOSS -> "textBoss";
+            case MobPage.COLOR_POSITIVE -> "textPositive";
+            default -> null;
+        };
+        if (name == null) return argb;
+        String key = "color.resource.mobsinfo." + name;
+        var language = net.minecraft.locale.Language.getInstance();
+        if (!language.has(key)) return argb;
+        String hex = language.getOrDefault(key).trim().replaceFirst("^(0[xX]|#)", "");
+        try {
+            int color = (int) Long.parseLong(hex, 16);
+            // 1.7.10 drew text without an alpha as opaque
+            return (color & 0xFC000000) == 0 ? color | 0xFF000000 : color;
+        } catch (NumberFormatException e) {
+            return argb;
+        }
+    }
 
     //#if >=26.1.2
     public static final Identifier MOB_TEX = gtnhqol.mobsinfo.MobsInfo.id("textures/gui/mob_handler.png");
@@ -35,7 +65,7 @@ public final class Gfx {
     public static final Identifier FISHING_TEX = gtnhqol.mobsinfo.MobsInfo.id("textures/gui/mob_handler_infernal.png");
 
     public static void text(GuiGraphicsExtractor g, String s, int x, int y, int argb) {
-        g.text(font(), s, x, y, argb, false);
+        g.text(font(), s, x, y, themed(argb), false);
     }
 
     public static void push(GuiGraphicsExtractor g, float x, float y, float scale) {
@@ -61,7 +91,7 @@ public final class Gfx {
     public static final ResourceLocation FISHING_TEX = gtnhqol.mobsinfo.MobsInfo.id("textures/gui/mob_handler_infernal.png");
 
     public static void text(GuiGraphics g, String s, int x, int y, int argb) {
-        g.drawString(font(), s, x, y, argb, false);
+        g.drawString(font(), s, x, y, themed(argb), false);
     }
 
     public static void push(GuiGraphics g, float x, float y, float scale) {

@@ -45,16 +45,17 @@ public final class VillagerPage implements Zoom.Target {
     private int scroll;
     private LivingEntity entity;
     public int previewFailed;
-    private float zoom = 1f;
+    /** The zoom of each profession's preview, kept for the session while the pages are rebuilt. */
+    private static final java.util.Map<String, Float> ZOOMS = new java.util.HashMap<>();
 
     @Override
     public float zoom() {
-        return zoom;
+        return ZOOMS.getOrDefault(villager.profession, 1f);
     }
 
     @Override
     public void zoom(float zoom) {
-        this.zoom = zoom;
+        ZOOMS.put(villager.profession, zoom);
     }
 
     public VillagerPage(SyncData.Villager v) {

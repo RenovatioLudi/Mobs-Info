@@ -106,7 +106,8 @@ public final class MobsInfoJeiPlugin implements IModPlugin {
         }
         VillagerPage.fit = MobsInfoJeiPlugin::villagerRows;
         ClientState.onChange = MobsInfoJeiPlugin::refresh;
-        ClientState.open = () -> jei.getRecipesGui().showTypes(List.of(MobCategory.TYPE, VillagerCategory.TYPE));
+        ClientState.open = () -> jei.getRecipesGui().showTypes(
+                List.of(MobCategory.TYPE, VillagerCategory.TYPE, FishingCategory.TYPE));
         ClientState.openMobs = () -> jei.getRecipesGui().showTypes(List.of(MobCategory.TYPE));
         ClientState.openVillagers = () -> jei.getRecipesGui().showTypes(List.of(VillagerCategory.TYPE));
         refresh();

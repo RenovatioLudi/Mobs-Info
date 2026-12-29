@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.2
+- "Open Mobs Info GUI" now opens the Fishing tab too.
+- Chances are written with GTNH's precision: two decimals as a rule, more for very rare drops.
+- In hidden mode, a locked page no longer cuts off its "you have to kill the mob" line.
+- In hidden mode, looking up a locked mob's spawn egg or spawner now finds its page.
+- New `config/mobsinfo-overrides.json`, GTNH's MobOverrides.json: take drops off a mob's page or add your own.
+- Resource packs can change the text colours of the pages with GTNH's lang entries.
+- A client's own mob blacklist now hides those pages on a server too.
+- The zoom of a mob or villager preview is remembered until you close the game.
+
 ## 0.1.1
 - With NEI Rewrite, each Mob Info and Villager Trades page is only as tall as its own contents, as in GTNH.
 - NEI Rewrite gets the drop and catch chances as numbers, so its recipe chains can count them.

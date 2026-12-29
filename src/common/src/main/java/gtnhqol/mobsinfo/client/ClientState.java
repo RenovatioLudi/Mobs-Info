@@ -106,7 +106,12 @@ public final class ClientState {
     public static List<MobPage> buildMobPages() {
         Set<String> places = allPlaces();
         List<MobPage> pages = new ArrayList<>();
-        for (SyncData.Mob m : sync.mobs) pages.add(new MobPage(m, isUnlocked(m.id), places));
+        for (SyncData.Mob m : sync.mobs) {
+            // GTNH applies the client's own blacklist on top of the server's
+            if (!gtnhqol.mobsinfo.MobsInfoConfig.MOB_BLACKLIST.contains(m.id)) {
+                pages.add(new MobPage(m, isUnlocked(m.id), places));
+            }
+        }
         pages.sort(Comparator.<MobPage, Boolean>comparing(p -> !p.unlocked)
                 .thenComparing(p -> !p.modName.equals("Minecraft"))
                 .thenComparing(p -> p.modName)

@@ -3,7 +3,7 @@
 [![CurseForge downloads](https://cf.way2muchnoise.eu/1891204.svg)](https://www.curseforge.com/minecraft/mc-mods/mobs-info-modern)
 
 Mobs Info adds Mob Info, Villager Trades and Fishing pages to JEI (or NEI Rewrite) for Minecraft 1.20.1 (Forge, Fabric) and 1.21.1, 26.1.2, 26.2,
-26.3 and 26.4 (NeoForge, Fabric). It is a port of GTNewHorizons/Mobs-Info at tag 0.6.0-GTNH. Not affiliated with the
+26.3 and 26.4 (NeoForge, Fabric). It is a port of GTNewHorizons/Mobs-Info at tag 0.6.3-GTNH. Not affiliated with the
 GTNH team.
 
 ## Guide
@@ -22,6 +22,12 @@ packs, difficulty, the world's serverconfig folder or CraftTweaker and KubeJS sc
 `/mobsinfo config reload`.
 
 Hidden mode (`HiddenMode=true` in `config/mobsinfo.properties`) locks a mob's page until you have killed one.
+
+`config/mobsinfo-overrides.json` changes what the Mob Info pages list, like GTNH's MobOverrides.json. It only changes the
+pages, not what mobs drop. The file starts with an `ExampleMob` entry, which is ignored; copy it under a mob's id, such
+as `minecraft:zombie`, and restart the server or run `/mobsinfo config reload` (which also counts every drop again).
+`chance` is in hundredths of a percent (10000 is 100 %).
+
 `/mobsinfo` (or `/mi`) has `help` and, for operators, `config reload` and `hidden <player> unlock|lock|reset|unlockall [mob]`.
 
 ## What is not the same as GTNH
@@ -31,7 +37,7 @@ Hidden mode (`HiddenMode=true` in `config/mobsinfo.properties`) locks a mob's pa
 - Equipment drops come from rolling each mob's equipment code 100,000 times.
 - Plain JEI gives all pages of a category one height, so every page is as tall as the tallest one in its category.
   NEI Rewrite gives each page its own height, as GTNH does.
-- The config is a properties file, and MobOverrides.json, custom drops and the Java API are not ported.
+- The config is a properties file. GTNH's `customdrops` and `handlers` commands and its Java API are not ported.
 
 ## Building
 The build compiles against NEI Rewrite's API. Point `NEI_DEV_DIR` at a folder with the jars of

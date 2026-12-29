@@ -181,8 +181,8 @@ public class VillagerCategory implements IRecipeCategory<VillagerPage> {
         if (gtnhqol.mobsinfo.client.SwordIcon.inside(mx, my)) tooltip.add(Component.literal(I18n.get("mobsinfo.recipes")));
         for (VillagerPage.Cell c : page.cells) {
             if (mx >= c.stripX() + 35 && mx < c.stripX() + 59 && my >= page.shownY(c.stripY()) && my < page.shownY(c.stripY()) + 18) {
-                tooltip.add(Component.literal(I18n.get("mobsinfo.villagertradeshandler.chance", gtnhqol.mobsinfo.client.Gfx.dec(c.trade().chance * 100d, 2))));
-                tooltip.add(Component.literal(I18n.get("mobsinfo.villagertradeshandler.real_chance", gtnhqol.mobsinfo.client.Gfx.dec(c.trade().realChance * 100d, 2))));
+                tooltip.add(Component.literal(I18n.get("mobsinfo.villagertradeshandler.chance", gtnhqol.mobsinfo.client.Gfx.percent(c.trade().chance * 100d))));
+                tooltip.add(Component.literal(I18n.get("mobsinfo.villagertradeshandler.real_chance", gtnhqol.mobsinfo.client.Gfx.percent(c.trade().realChance * 100d))));
                 break;
             }
         }

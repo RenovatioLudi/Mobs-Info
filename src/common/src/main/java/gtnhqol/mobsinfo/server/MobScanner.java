@@ -102,6 +102,7 @@ public final class MobScanner {
             data.villagerEnabled = MobsInfoConfig.VILLAGER_ENABLED;
             data.fishingEnabled = MobsInfoConfig.FISHING_ENABLED;
             data.hidden = MobsInfoConfig.HIDDEN_MODE;
+            Overrides.load(MobsInfo.configDir);
             analyzer = new LootAnalyzer(new LootAnalyzer.Resolver() {
                 @Override
                 public JsonObject table(String id) {
@@ -259,6 +260,7 @@ public final class MobScanner {
                 jobs.add(job);
                 counting++;
                 addSizeRule(m);
+                Overrides.apply(m);
                 m.pending = true;
             }
             data.mobs.add(m);
@@ -356,6 +358,7 @@ public final class MobScanner {
         }
         addSizeRule(m);
         m.drops.addAll(equipment);
+        Overrides.apply(m);
         m.pending = false;
     }
 

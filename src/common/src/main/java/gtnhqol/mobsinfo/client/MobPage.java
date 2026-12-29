@@ -63,16 +63,17 @@ public final class MobPage implements Zoom.Target {
     private LivingEntity entity;
     /** How many times drawing the mob failed; the category logs the first. */
     public int previewFailed;
-    private float zoom = 1f;
+    /** The zoom of each mob's preview, kept for the session while its pages are rebuilt (GTNH previewZooms). */
+    private static final java.util.Map<String, Float> ZOOMS = new java.util.HashMap<>();
 
     @Override
     public float zoom() {
-        return zoom;
+        return ZOOMS.getOrDefault(mob.id, 1f);
     }
 
     @Override
     public void zoom(float zoom) {
-        this.zoom = zoom;
+        ZOOMS.put(mob.id, zoom);
     }
 
     public MobPage(SyncData.Mob mob, boolean unlocked, Set<String> allPlaces) {
@@ -85,7 +86,8 @@ public final class MobPage implements Zoom.Target {
         this.plain = text(allPlaces, false, false);
         this.shiftedPlain = text(allPlaces, true, false);
         this.shiftedAdvanced = text(allPlaces, true, true);
-        this.height = unlocked ? drops() + Math.max(0, shiftedAdvanced.itemsYStart - plain.itemsYStart) : 105;
+        // a locked page's second line starts at 103, below the 105 of the background
+        this.height = unlocked ? drops() + Math.max(0, shiftedAdvanced.itemsYStart - plain.itemsYStart) : 115;
     }
 
     /** The text while Shift is held; F3+H is read every frame, as GTNH does. */
@@ -263,8 +265,10 @@ public final class MobPage implements Zoom.Target {
 
     /** A condition note's text. */
     public static String note(String key) {
-        return net.minecraft.locale.Language.getInstance().has(key) ? I18n.get(key)
-                : I18n.get("mobsinfo.note.unknown", key.replace("mobsinfo.note.", ""));
+        if (net.minecraft.locale.Language.getInstance().has(key)) return I18n.get(key);
+        // anything else is a line written in the overrides file
+        return key.startsWith("mobsinfo.note.") ? I18n.get("mobsinfo.note.unknown", key.replace("mobsinfo.note.", ""))
+                : key;
     }
 
     /** The lines under an item's own tooltip (MobPositionedStack's extraTooltip). */
@@ -274,7 +278,7 @@ public final class MobPage implements Zoom.Target {
         out.add("\u00a7r" + (d.chance == 0
                 // the translated chance line with "<0.01" for the number; the line brings its own percent sign
                 ? String.format(Gfx.text("mobsinfo.mobhandler.chance").replace("%.2f", "%s"), "<0.01")
-                : I18n.get("mobsinfo.mobhandler.chance", Gfx.dec(pct, 2))));
+                : I18n.get("mobsinfo.mobhandler.chance", Gfx.percent(pct))));
         // GTNH's chance modifier lines (the slime and magma cube size rule) come right under the chance
         for (String n : d.notes) if (n.startsWith("mobsinfo.extras.")) out.add("\u00a7r" + I18n.get(n));
         if (d.lootable) out.add("\u00a7r" + I18n.get("mobsinfo.mobhandler.lootable"));

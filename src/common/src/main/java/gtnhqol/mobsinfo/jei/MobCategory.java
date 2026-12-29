@@ -81,7 +81,6 @@ public class MobCategory implements IRecipeCategory<MobPage> {
 
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, MobPage page, IFocusGroup focuses) {
-        if (!page.unlocked) return;
         // GTNH's spawn egg slot: using a spawn egg or a spawner opens the mob's page
         java.util.List<ItemStack> spawners = new java.util.ArrayList<>();
         //#if >=26.1.2
@@ -93,6 +92,7 @@ public class MobCategory implements IRecipeCategory<MobPage> {
         spawners.add(gtnhqol.mobsinfo.data.Stacks.spawner(
                 String.valueOf(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(page.type))));
         builder.addSlot(RecipeIngredientRole.INPUT, 38, 44).addItemStacks(spawners);
+        if (!page.unlocked) return; // a locked page shows no drops
         for (MobPage.Cell c : page.cells) {
             builder.addSlot(RecipeIngredientRole.OUTPUT, c.x(), c.y())
                     .addItemStack(c.stack())
@@ -111,8 +111,7 @@ public class MobCategory implements IRecipeCategory<MobPage> {
     @Override
     public void createRecipeExtras(IRecipeExtrasBuilder builder, MobPage page, IFocusGroup focuses) {
         PageInput.sword(builder, () -> ClientState.openMobs.run());
-        if (!page.unlocked) return;
-        PageInput.zoom(builder, page);
+        if (page.unlocked) PageInput.zoom(builder, page);
         CycleWidget widget = new CycleWidget();
         widget.shiftDown(page::shiftDown);
         // the spawn egg slot changes between egg and spawner on GTNH's clock
@@ -122,6 +121,7 @@ public class MobCategory implements IRecipeCategory<MobPage> {
             int[] next = {0};
             if (spawners.size() > 1) widget.cycle(inputs.get(0), () -> spawners.get(next[0]++ % spawners.size()));
         }
+        // a locked page has no drop slots
         var outputs = builder.getRecipeSlots().getSlots(RecipeIngredientRole.OUTPUT);
         for (int i = 0; i < outputs.size() && i < page.cells.size(); i++) {
             MobPage.Cell c = page.cells.get(i);
