@@ -37,8 +37,7 @@ public final class VillagerScanner {
             SyncData.Villager v = new SyncData.Villager();
             v.profession = id;
             try {
-                int samples = id.endsWith("cartographer") ? 20 : SAMPLES; // map listings search for structures
-                for (int level = 1; level <= 5; level++) sample(server, profession, level, v, samples);
+                for (int level = 1; level <= 5; level++) sample(server, profession, level, v);
             } catch (RuntimeException | LinkageError e) {
                 MobsInfo.LOGGER.warn("Mobs Info could not read the trades of {}", id, e);
                 continue;
@@ -48,7 +47,7 @@ public final class VillagerScanner {
         data.villagers.sort(java.util.Comparator.comparing((SyncData.Villager x) -> x.profession));
     }
 
-    private static void sample(MinecraftServer server, VillagerProfession profession, int level, SyncData.Villager out, int samples) {
+    private static void sample(MinecraftServer server, VillagerProfession profession, int level, SyncData.Villager out) {
         //#if >=26.1.2
         Villager villager = MobsInfo.villagerType().create(server.overworld(), EntitySpawnReason.LOAD);
         //#else
@@ -67,7 +66,7 @@ public final class VillagerScanner {
         // some trades depend on where the villager is from (the fisherman buys its own kind of boat), so the rolls
         // take every villager type in turn
         var types = BuiltInRegistries.VILLAGER_TYPE.stream().toList();
-        for (int i = 0; i < samples; i++) {
+        for (int i = 0; i < SAMPLES; i++) {
             var type = types.get(i % types.size());
             //#if >=26.1.2
             villager.setVillagerData(villager.getVillagerData().withType(BuiltInRegistries.VILLAGER_TYPE.wrapAsHolder(type)));
@@ -105,7 +104,7 @@ public final class VillagerScanner {
         for (Map.Entry<String, SyncData.Trade> e : seen.entrySet()) {
             SyncData.Trade t = e.getValue();
             int c = counts.getOrDefault(e.getKey(), 0);
-            t.chance = (double) c / samples;
+            t.chance = (double) c / SAMPLES;
             t.realChance = total == 0 ? 0 : (double) c / total;
             out.trades.add(t);
         }

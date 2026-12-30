@@ -4,9 +4,13 @@
   "package": "gtnhqol.mobsinfo.mixin",
   "compatibilityLevel": "JAVA_17",
   "mixins": [
+    "ChunkGeneratorSearchMixin",
+    "ExplorationMapSearchMixin",
     "LivingEntityDropsInvoker",
+    "MapItemSearchMixin",
     "PlayerListCaptureMixin",
     "ServerLevelCaptureMixin",
+    "ServerLevelSearchMixin",
     "ServerPlayerCaptureMixin"
   ],
   "injectors": {

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3
+- Joining a world no longer freezes it. Reading the cartographer's trades searched the world for structures, which
+  could generate chunks and, in some packs, never came back. It also saved a new map for every look and marked those
+  structures as already found. Mobs Info now lists the map trades without searching or saving anything.
+
 ## 0.1.2
 - "Open Mobs Info GUI" now opens the Fishing tab too.
 - Chances are written with GTNH's precision: two decimals as a rule, more for very rare drops.

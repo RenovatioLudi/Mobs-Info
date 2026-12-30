@@ -122,10 +122,15 @@ public final class MobScanner {
         /** Works for about {@code budget} nanoseconds (at least one step); true once every mob is counted. */
         public boolean run(long budget) {
             long start = System.nanoTime();
-            if (!ready) {
-                tables(start + budget);
-            } else {
-                count(start + budget);
+            WorldSearch.set(true);
+            try {
+                if (!ready) {
+                    tables(start + budget);
+                } else {
+                    count(start + budget);
+                }
+            } finally {
+                WorldSearch.set(false);
             }
             if (!done) {
                 steps++;
@@ -147,7 +152,13 @@ public final class MobScanner {
 
         /** Builds every page from the loot tables now, for the commands that need the whole mob list. */
         public void finishTables() {
-            if (!ready) tables(Long.MAX_VALUE);
+            if (ready) return;
+            WorldSearch.set(true);
+            try {
+                tables(Long.MAX_VALUE);
+            } finally {
+                WorldSearch.set(false);
+            }
         }
 
         /** Whether the pages are there, with or without their code drops. */

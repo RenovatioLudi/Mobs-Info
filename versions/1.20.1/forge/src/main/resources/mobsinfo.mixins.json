@@ -5,9 +5,13 @@
   "compatibilityLevel": "JAVA_17",
   "refmap": "mobsinfo.refmap.json",
   "mixins": [
+    "ChunkGeneratorSearchMixin",
+    "ExplorationMapSearchMixin",
     "LivingEntityDropsInvoker",
+    "MapItemSearchMixin",
     "PlayerListCaptureMixin",
     "ServerLevelCaptureMixin",
+    "ServerLevelSearchMixin",
     "ServerPlayerCaptureMixin"
   ],
   "injectors": {
