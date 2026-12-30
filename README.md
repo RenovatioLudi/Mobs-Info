@@ -23,21 +23,21 @@ packs, difficulty, the world's serverconfig folder or CraftTweaker and KubeJS sc
 
 Hidden mode (`HiddenMode=true` in `config/mobsinfo.properties`) locks a mob's page until you have killed one.
 
-`config/mobsinfo-overrides.json` changes what the Mob Info pages list, like GTNH's MobOverrides.json. It only changes the
+`config/mobsinfo-overrides.json` changes what the Mob Info pages list, like the original's MobOverrides.json. It only changes the
 pages, not what mobs drop. The file starts with an `ExampleMob` entry, which is ignored; copy it under a mob's id, such
 as `minecraft:zombie`, and restart the server or run `/mobsinfo config reload` (which also counts every drop again).
 `chance` is in hundredths of a percent (10000 is 100 %).
 
 `/mobsinfo` (or `/mi`) has `help` and, for operators, `config reload` and `hidden <player> unlock|lock|reset|unlockall [mob]`.
 
-## What is not the same as GTNH
+## What is not the same as the 1.7.10 Mobs Info
 - Drops come from the loot tables, split into Normal and Rare at 5 %. Drops that another mod adds in code are found
-  by running the mob's drop code 10,000 times, as GTNH's custom drops command does. A Fabric mod that adds its drop
+  by running the mob's drop code 10,000 times, as the original's custom drops command does. A Fabric mod that adds its drop
   somewhere outside the drop code, for example after the death, is not picked up.
 - Equipment drops come from rolling each mob's equipment code 100,000 times.
 - Plain JEI gives all pages of a category one height, so every page is as tall as the tallest one in its category.
-  NEI Rewrite gives each page its own height, as GTNH does.
-- The config is a properties file. GTNH's `customdrops` and `handlers` commands and its Java API are not ported.
+  NEI Rewrite gives each page its own height, as the original does.
+- The config is a properties file. The original's `customdrops` and `handlers` commands and its Java API are not ported.
 
 ## Building
 The build compiles against NEI Rewrite's API. Point `NEI_DEV_DIR` at a folder with the jars of
